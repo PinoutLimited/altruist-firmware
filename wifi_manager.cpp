@@ -16,6 +16,37 @@
 #include "utils.h"
 #include "config_manager/config_helpers.h"
 #include "wifi_info.h"
+#include <esp_wifi.h>
+
+static void wifiApplyRegulatoryDomain() {
+#if defined(ALTRUIST_WIFI_REGION_US)
+	wifi_country_t country = {};
+	country.cc[0] = 'U';
+	country.cc[1] = 'S';
+	country.cc[2] = ' ';
+	country.schan = 1;
+	country.nchan = 11;
+	country.policy = WIFI_COUNTRY_POLICY_MANUAL;
+	const esp_err_t err = esp_wifi_set_country(&country);
+	if (err != ESP_OK) {
+		debug_outln_info(F("[WiFi] set country US failed: "), String(esp_err_to_name(err)));
+		return;
+	}
+	static bool logged = false;
+	if (!logged) {
+		logged = true;
+		debug_outln_info(F("[WiFi] regulatory domain: US, channels 1-11, manual"));
+	}
+#endif
+}
+
+bool wifiMode(wifi_mode_t mode) {
+	const bool ok = WiFi.mode(mode);
+	if (mode != WIFI_OFF) {
+		wifiApplyRegulatoryDomain();
+	}
+	return ok;
+}
 #ifdef ALTRUIST_INSIGHT
 #include "display/display_manager.h"
 #include "buttons/button_manager.h"
@@ -373,7 +404,7 @@ bool wifiStaRuntimeRecovery(bool deep_radio_off) {
 		WiFi.mode(WIFI_OFF);
 		delay(1200);
 		wifiApplyStaHostname();
-		WiFi.mode(WIFI_STA);
+		wifiMode(WIFI_STA);
 		WiFi.setSleep(false);
 		wifiApplyStaHostname();
 
@@ -386,7 +417,7 @@ bool wifiStaRuntimeRecovery(bool deep_radio_off) {
 		// Soft recovery: avoid WiFi.begin() while STA may still be connecting (can trigger ESP_ERR_WIFI_STATE).
 		// Rely on Arduino-ESP32 auto reconnect + reconnect() kick.
 		wifiApplyStaHostname();
-		WiFi.mode(WIFI_STA);
+		wifiMode(WIFI_STA);
 		WiFi.setSleep(false);
 #if defined(CONFIG_IDF_TARGET_ESP32C6) && defined(ALTRUIST_URBAN)
 		if (cfg::lora_uart_enabled) {
@@ -540,7 +571,7 @@ void wifiGuestPortalPrepareStaJoin(void) {
 		}
 	}
 	if (WiFi.getMode() != WIFI_AP_STA) {
-		WiFi.mode(WIFI_AP_STA);
+		wifiMode(WIFI_AP_STA);
 	}
 #endif
 }
@@ -551,7 +582,7 @@ void wifiCaptivePortalRestartAfterSuccess(void) {
 	debug_outln_info(F("[WiFi] Captive portal: restart after success page"));
 #if defined(ESP32) || defined(ESP8266)
 	WiFi.softAPdisconnect(true);
-	WiFi.mode(WIFI_STA);
+	wifiMode(WIFI_STA);
 #endif
 	wificonfig_loop = false;
 	Serial.flush();
@@ -574,7 +605,7 @@ bool wifiFinishCaptivePortalSaveAndRestart(void) {
 	debug_outln_info(F("[WiFi] Config saved; stopping setup AP and restarting"));
 #if defined(ESP32) || defined(ESP8266)
 	WiFi.softAPdisconnect(true);
-	WiFi.mode(WIFI_STA);
+	wifiMode(WIFI_STA);
 #endif
 	wificonfig_loop = false;
 	Serial.flush();
@@ -624,7 +655,7 @@ void wifiConfig(SensorWebServer &webserver) {
 
 	// Apply hostname before AP_STA so the STA netif is created with altruist-* (not esp32c6-*).
 	wifiApplyStaHostname();
-	WiFi.mode(WIFI_AP_STA);
+	wifiMode(WIFI_AP_STA);
 	wifiApplyStaHostname();
 	const IPAddress apIP(192, 168, 4, 1);
 	WiFi.softAPConfig(apIP, apIP, IPAddress(255, 255, 255, 0));
@@ -711,14 +742,14 @@ void wifiConfig(SensorWebServer &webserver) {
 	if (s_portal_saved_sta_ok && wifiGuestPortalStaReady()) {
 		debug_outln_info(F("[WiFi] Portal: keeping saved STA "), WiFi.localIP().toString());
 		wifiApplyStaHostname();
-		WiFi.mode(WIFI_STA);
+		wifiMode(WIFI_STA);
 		wifiApplyStaHostname();
 	} else {
 		debug_outln_info(FPSTR(DBG_TXT_CONNECTING_TO), cfg::wlanssid);
 		WiFi.mode(WIFI_OFF);
 		delay(80);
 		wifiApplyStaHostname();
-		WiFi.mode(WIFI_STA);
+		wifiMode(WIFI_STA);
 		wifiApplyStaHostname();
 		if (cfg::wlannopwd) {
 			debug_outln_info(F("No password"));
@@ -801,7 +832,7 @@ static void wifiApplyStaJoinStart(void) {
 		delay(80);
 	}
 	wifiApplyStaHostname();
-	WiFi.mode(WIFI_STA);
+	wifiMode(WIFI_STA);
 #if defined(ESP32)
 	// Avoid modem sleep during association; some routers/APs otherwise look "slow" or flaky after outages.
 	WiFi.setSleep(false);
@@ -878,7 +909,7 @@ bool wifiApplyImprovCredentials(const String& ssid, const String& password) {
 		WiFi.mode(WIFI_OFF);
 		delay(80);
 		wifiApplyStaHostname();
-		WiFi.mode(WIFI_STA);
+		wifiMode(WIFI_STA);
 		wifiApplyStaHostname();
 	}
 #if defined(ESP32)
