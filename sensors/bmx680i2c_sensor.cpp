@@ -51,9 +51,9 @@ bool BME680Sensor::begin() {
     for (uint8_t addr : {0x77, 0x76}) {
         auto test_bme680 = new Adafruit_BME680(I2C_NUM_0, addr);
         if (test_bme680->begin()) {
-            // VOC probe: heater 320 °C / 150 ms.
+            // VOC probe: heater from config (default 320 °C / 150 ms).
             // T/H/P of the same forced sample are taken before the heater runs.
-            test_bme680->setGasHeater(320, 150);
+            test_bme680->setGasHeater(heaterTemp(), heaterMs());
             bme680 = test_bme680;
             sensor_address = addr;
             break;
@@ -65,6 +65,7 @@ bool BME680Sensor::begin() {
         debug_outln_info(F("BME680 Sensor started at address: 0x"), String(sensor_address, HEX));
         debug_outln_info(F("Fetch interval (sec): "), String(timeout / 1000));
         loadVocDay();
+        resetVocAbcOnHeaterChange();
         loadVocAbc();
         // Loaded 5-day baseline: only skip a couple of heater samples.
         // Empty ABC: keep ~30 min so a cold first R does not become "clean air".
@@ -889,6 +890,49 @@ void BME680Sensor::applyVocFromAbc(float r_comp, bool cooling, bool fresh_air) {
     } else {
         voc_level = 0;
     }
+}
+
+uint16_t BME680Sensor::heaterTemp() {
+    unsigned t = cfg::gas_heater_temp;
+    if (t < 200) t = 200;
+    if (t > 400) t = 400;
+    return (uint16_t)t;
+}
+
+uint16_t BME680Sensor::heaterMs() {
+    unsigned ms = cfg::gas_heater_ms;
+    if (ms < 1) ms = 1;
+    if (ms > 4000) ms = 4000;
+    return (uint16_t)ms;
+}
+
+// R under another heater profile is on another scale: the stored baseline does not apply.
+// /voc_heater.bin holds the profile the baseline was learnt with; none means 320/150.
+void BME680Sensor::resetVocAbcOnHeaterChange() {
+    if (!SPIFFS.begin(false)) {
+        return;
+    }
+    uint16_t stored[2] = {320, 150};
+    File r = SPIFFS.open(F("/voc_heater.bin"), "r");
+    if (r) {
+        if (r.read((uint8_t *)stored, sizeof(stored)) != sizeof(stored)) {
+            stored[0] = 320;
+            stored[1] = 150;
+        }
+        r.close();
+    }
+    const uint16_t now[2] = {heaterTemp(), heaterMs()};
+    if (stored[0] == now[0] && stored[1] == now[1]) {
+        return;
+    }
+    SPIFFS.remove(F("/voc_abc.bin"));
+    File w = SPIFFS.open(F("/voc_heater.bin"), "w");
+    if (w) {
+        w.write((const uint8_t *)now, sizeof(now));
+        w.close();
+    }
+    debug_outln_info(F("BME680 heater profile changed, VOC baseline reset: "),
+        String(now[0]) + F(" C / ") + String(now[1]) + F(" ms"));
 }
 
 void BME680Sensor::loadVocAbc() {

@@ -69,6 +69,8 @@ String      timezone_dst
 UInt		leds_brightness
 Bool        leds_on
 UInt        leds_mode
+UInt        gas_heater_temp
+UInt        gas_heater_ms
 UInt        leds_off_hour
 UInt        leds_on_hour
 UInt        analytics_night_start_hour

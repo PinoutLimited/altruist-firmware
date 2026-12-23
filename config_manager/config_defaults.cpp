@@ -101,6 +101,8 @@ namespace cfg {
 	unsigned leds_brightness = 100; // Default 100% = 10% actual on Insight (scaled down)
 	bool leds_on = true;
 	unsigned leds_mode = 2; // Insight default: alerts only (missing JSON key keeps this)
+	unsigned gas_heater_temp = 320; // BME680 VOC heater, °C (clamped 200–400)
+	unsigned gas_heater_ms = 150;   // BME680 VOC heater duration, ms (clamped 1–4000)
 	unsigned leds_off_hour = 0; // Default off at 00:00 (local time)
 	unsigned leds_on_hour = 6;  // Default on at 06:00 (local time)
 	unsigned analytics_night_start_hour = 22 * 60; // minutes from midnight (key name legacy)

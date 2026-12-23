@@ -89,6 +89,9 @@ private:
     void loadVocDay();
     void persistVocDay();
     void loadVocAbc();
+    void resetVocAbcOnHeaterChange();
+    static uint16_t heaterTemp();
+    static uint16_t heaterMs();
     void persistVocAbc();
 
     // Gas / VOC (#172): 5 min forced sample. Shorter intervals (60 s) heated the case;
