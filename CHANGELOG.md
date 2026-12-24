@@ -4,6 +4,19 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+## [R-INS_2026-11.02](https://github.com/PinoutLimited/altruist-firmware/releases/tag/v_R-INS_2026-11.02) — 2026-12-17
+
+Insight-only hotfix on top of R_2026-11.01. Urban stays on R_2026-11.01.
+
+### Bug Fixes
+
+- **Insight LED self-heating** — The LED ring heated the case and skewed temperature and humidity by up to 4.5 °C. The ring now stays dark and lights only when CO2 reaches 1000 ppm (off again below 950), at brightness 12/255, in the CO2 level colour. Night mode and the "LEDs off" setting still apply. The forced white fallback is removed. The question of a safe brightness and on-time stays open in #220.
+- **Insight temperature and humidity from BME680 only** — SCD41 values are no longer published or shown, so the device no longer jumps from the SCD41 reading to the BME680 one about five minutes after boot. Until the first BME680 reading the fields are empty.
+
+### Release
+
+- Stable images are built from the published GitHub release and the OTA server takes the same files, so md5 on the server and in the release match (#200). A tag starting with R-INS_ or R-URB_ rotates only that product's OTA channels.
+
 ## [R_2026-11.01](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-11.01) — 2026-11-13
 
 ### Features
