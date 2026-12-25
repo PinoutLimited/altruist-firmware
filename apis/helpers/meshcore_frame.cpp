@@ -43,3 +43,73 @@ size_t meshcoreEncodeChannelDataPacket(uint8_t channel_idx, const uint8_t *frame
 	memcpy(out + 8, frame, frame_len);
 	return need;
 }
+
+enum : uint8_t { RX_IDLE = 0, RX_LEN_LO, RX_LEN_HI, RX_BODY, RX_SKIP };
+
+void meshcoreRxReset(MeshcoreRxParser *parser)
+{
+	if (parser) {
+		parser->state = RX_IDLE;
+		parser->len = 0;
+		parser->got = 0;
+	}
+}
+
+size_t meshcoreRxFeed(MeshcoreRxParser *parser, uint8_t byte)
+{
+	if (!parser) {
+		return 0;
+	}
+	switch (parser->state) {
+	case RX_IDLE:
+		if (byte == MESHCORE_SERIAL_FROM_RADIO) {
+			parser->state = RX_LEN_LO;
+		}
+		return 0;
+	case RX_LEN_LO:
+		parser->len = byte;
+		parser->state = RX_LEN_HI;
+		return 0;
+	case RX_LEN_HI:
+		parser->len |= static_cast<uint16_t>(byte) << 8;
+		parser->got = 0;
+		if (parser->len == 0) {
+			parser->state = RX_IDLE;
+		} else {
+			parser->state = parser->len > MESHCORE_RX_FRAME_MAX ? RX_SKIP : RX_BODY;
+		}
+		return 0;
+	case RX_BODY:
+		parser->buf[parser->got++] = byte;
+		if (parser->got >= parser->len) {
+			parser->state = RX_IDLE;
+			return parser->len;
+		}
+		return 0;
+	case RX_SKIP:
+		if (++parser->got >= parser->len) {
+			parser->state = RX_IDLE;
+		}
+		return 0;
+	default:
+		meshcoreRxReset(parser);
+		return 0;
+	}
+}
+
+MeshcoreReply meshcoreClassifyReply(const uint8_t *frame, size_t len, uint8_t *err_code)
+{
+	if (!frame || len == 0) {
+		return MESHCORE_REPLY_OTHER;
+	}
+	if (frame[0] == MESHCORE_RESP_CODE_OK) {
+		return MESHCORE_REPLY_OK;
+	}
+	if (frame[0] == MESHCORE_RESP_CODE_ERR) {
+		if (err_code) {
+			*err_code = len >= 2 ? frame[1] : 0;
+		}
+		return MESHCORE_REPLY_ERR;
+	}
+	return MESHCORE_REPLY_OTHER;
+}

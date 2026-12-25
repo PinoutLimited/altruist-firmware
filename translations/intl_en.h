@@ -371,8 +371,9 @@ const char INTL_MAP_PROTO_HOST[] PROGMEM = "Protobuf URL (empty = firmware defau
 const char INTL_MAP_DUAL_HINT[] PROGMEM = "Both can be on at once. Protobuf goes first; JSON is backup if protobuf fails. Uncheck both to stop sending to the map. Datalog is not duplicated.";
 const char INTL_LORA_UART_ENABLED[] PROGMEM = "Send to Meshtastic (LoRa UART)";
 const char INTL_LORA_UART_INTERVAL[] PROGMEM = "LoRa sending interval (sec)";
+const char INTL_LORA_MESHCORE[] PROGMEM = "Radio runs MeshCore (private channel, slot 1)";
 const char INTL_LORA_DEST_NODE[] PROGMEM = "Meshtastic destination (!xxxxxxxx)";
-const char INTL_LORA_UART_HINT[] PROGMEM = "Urban C6: TX GPIO22 / RX GPIO20, 115200. Serial Module: PROTO. Destination set: unicast SignedEnvelope Port 256 to that node (not chat). Empty dest: nothing is sent.";
+const char INTL_LORA_UART_HINT[] PROGMEM = "Urban C6: TX GPIO22 / RX GPIO20, 115200. Serial Module: PROTO. Destination set: unicast SignedEnvelope Port 256 to that node (not chat). Empty dest: nothing is sent. MeshCore: companion radio firmware on the same UART, frames go to channel slot 1, destination not used.";
 const char INTL_ROBONOMICS_PUBLIC_NODE_CUSTOM[] PROGMEM = "Custom Robonomics Public Node";
 const char INTL_GUEST_CONNECTED_SENSORS[] PROGMEM = "Connected Sensors";
 const char INTL_COORD_LAT[] PROGMEM = "Latitude";

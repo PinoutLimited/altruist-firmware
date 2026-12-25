@@ -374,8 +374,9 @@ const char INTL_MAP_PROTO_HOST[] PROGMEM = "URL protobuf (пусто = адре�
 const char INTL_MAP_DUAL_HINT[] PROGMEM = "Можно включить оба. Сначала protobuf; JSON — запасной, если protobuf не ушёл. Снимите обе галочки, чтобы не отправлять на карту. Datalog не дублируется.";
 const char INTL_LORA_UART_ENABLED[] PROGMEM = "Отправлять в Meshtastic (LoRa UART)";
 const char INTL_LORA_UART_INTERVAL[] PROGMEM = "Интервал отправки в LoRa (с)";
+const char INTL_LORA_MESHCORE[] PROGMEM = "На радио MeshCore (закрытый канал, слот 1)";
 const char INTL_LORA_DEST_NODE[] PROGMEM = "Meshtastic получатель (!xxxxxxxx)";
-const char INTL_LORA_UART_HINT[] PROGMEM = "Urban C6: TX GPIO22 / RX GPIO20, 115200. Serial Module: PROTO. Если dest задан — unicast SignedEnvelope Port 256 на этот узел, не в чат. Если пусто — ничего не шлётся.";
+const char INTL_LORA_UART_HINT[] PROGMEM = "Urban C6: TX GPIO22 / RX GPIO20, 115200. Serial Module: PROTO. Если dest задан — unicast SignedEnvelope Port 256 на этот узел, не в чат. Если пусто — ничего не шлётся. MeshCore: на радио прошивка companion на том же UART, кадры идут в канал слота 1, получатель не нужен.";
 const char INTL_ROBONOMICS_PUBLIC_NODE_CUSTOM[] PROGMEM = "Своя публичная нода Robonomics";
 const char INTL_GUEST_CONNECTED_SENSORS[] PROGMEM = "Подключённые датчики";
 const char INTL_COORD_LAT[] PROGMEM = "Широта";
