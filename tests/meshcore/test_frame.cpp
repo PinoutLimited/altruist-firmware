@@ -90,6 +90,39 @@ int main()
 	expect_eq_u((unsigned)meshcoreEncodeChannelDataPacket(2, frame, 165, pkt, 172), 0,
 		    "channel packet rejects short buffer");
 
+	MeshcoreRxParser rx;
+	meshcoreRxReset(&rx);
+	const uint8_t stream[] = {0x00, '>', 0x01, 0x00, 0x00, 'x', '>', 0x02, 0x00, 0x01, 0x03, '>', 0x02, 0x00, 0x88, 0x01};
+	size_t frames = 0, got = 0;
+	MeshcoreReply kinds[3];
+	uint8_t err = 0;
+	for (size_t i = 0; i < sizeof(stream); ++i) {
+		got = meshcoreRxFeed(&rx, stream[i]);
+		if (got && frames < 3) {
+			kinds[frames++] = meshcoreClassifyReply(rx.buf, got, &err);
+			if (frames == 2) {
+				expect_eq_u(err, 3, "ERR frame carries ERR_CODE_TABLE_FULL");
+			}
+		}
+	}
+	expect_eq_u((unsigned)frames, 3, "RX parser finds three frames, skips noise");
+	expect(kinds[0] == MESHCORE_REPLY_OK && kinds[1] == MESHCORE_REPLY_ERR && kinds[2] == MESHCORE_REPLY_OTHER,
+	       "RX classify OK, ERR, push frame");
+	meshcoreRxReset(&rx);
+	const uint8_t huge[] = {'>', 0xff, 0x00};
+	for (size_t i = 0; i < sizeof(huge); ++i) {
+		meshcoreRxFeed(&rx, huge[i]);
+	}
+	size_t after = 0;
+	for (unsigned i = 0; i < 255; ++i) {
+		after |= meshcoreRxFeed(&rx, '>');
+	}
+	const uint8_t ok_frame[] = {'>', 0x01, 0x00, 0x00};
+	for (size_t i = 0; i < sizeof(ok_frame); ++i) {
+		after = meshcoreRxFeed(&rx, ok_frame[i]);
+	}
+	expect(after == 1 && rx.buf[0] == MESHCORE_RESP_CODE_OK, "RX parser skips oversize frame, then resyncs");
+
 	if (g_failed) {
 		printf("meshcore frame tests FAILED\n");
 		return 1;

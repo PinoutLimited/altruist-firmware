@@ -1373,11 +1373,14 @@
 #ifndef INTL_LORA_UART_INTERVAL
 #define INTL_LORA_UART_INTERVAL "LoRa sending interval (sec)"
 #endif
+#ifndef INTL_LORA_MESHCORE
+#define INTL_LORA_MESHCORE "Radio runs MeshCore (private channel, slot 1)"
+#endif
 #ifndef INTL_LORA_DEST_NODE
 #define INTL_LORA_DEST_NODE "Meshtastic destination (!xxxxxxxx)"
 #endif
 #ifndef INTL_LORA_UART_HINT
-#define INTL_LORA_UART_HINT "Urban C6: TX GPIO22 / RX GPIO20, 115200. Serial Module: PROTO. Destination set: unicast SignedEnvelope Port 256 to that node (not chat). Empty dest: nothing is sent."
+#define INTL_LORA_UART_HINT "Urban C6: TX GPIO22 / RX GPIO20, 115200. Serial Module: PROTO. Destination set: unicast SignedEnvelope Port 256 to that node (not chat). Empty dest: nothing is sent. MeshCore: companion radio firmware on the same UART, frames go to channel slot 1, destination not used."
 #endif
 #ifndef INTL_MAIN_URBAN
 #define INTL_MAIN_URBAN "Main Urban (first page with Insight)"
