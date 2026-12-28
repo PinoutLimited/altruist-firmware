@@ -4,6 +4,10 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Licensing
+
+- **ZMOD4510 support removed** — The Renesas ZMOD4510 libraries and SDK sources are licensed by Renesas for in-company use and must not be combined with GPL code without Renesas' written consent. They are removed from the firmware and the repository. Urban and Insight boards have no ZMOD4510; DIY devices with an external ZMOD4510 lose O₃/NO₂ readings with this build.
+
 ## [R_2026-11.01](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-11.01) — 2026-11-13
 
 ### Features

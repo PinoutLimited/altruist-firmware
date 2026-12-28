@@ -10,7 +10,6 @@
 #include "scd4x_sensor.h"
 #if !defined(ALTRUIST_URBAN_C3_LITE)
 #include "tiny_gps_sensor.h"
-#include "zmod4510_sensor.h"
 #include "ags3871_sensor.h"
 #endif
 #if defined(ALTRUIST_INSIGHT)
@@ -24,7 +23,6 @@ String supported_sensor_names[] = {
   SDS_SENSOR_NAME,
   I2S_NOISE_SENSOR_NAME,
 #if !defined(ALTRUIST_URBAN_C3_LITE)
-  ZMOD4510_SENSOR_NAME,
   AGS3871_SENSOR_NAME,
 #endif
 #endif
@@ -52,8 +50,6 @@ Sensor* createSensor(const String &sensorType, unsigned long sending_timeout) {
 #if !defined(ALTRUIST_URBAN_C3_LITE)
   } else if (sensorType == GPS_SENSOR_NAME) {
     return new GPSSensor(sending_timeout);
-  } else if (sensorType == ZMOD4510_SENSOR_NAME) {
-    return new ZMOD4510Sensor(sending_timeout);
   } else if (sensorType == AGS3871_SENSOR_NAME) {
     return new AGS3871Sensor(sending_timeout);
 #endif
