@@ -4,6 +4,10 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Licensing
+
+- **ZMOD4510 support moved out of the main firmware** — The Renesas NO₂/O₃ algorithm ships only as closed binary libraries, which GPL-3.0 firmware must not link. Every Urban and Insight build is now compiled with `ALTRUIST_NO_ZMOD4510`, without the Renesas libraries. Urban and Insight boards have no ZMOD4510; only DIY devices with an external sensor lose O₃/NO₂ readings after this update. A separate DIY branch for such drivers is planned.
+
 ### Improvements
 
 - **Insight LED gas vs dust** — CO₂ is purple (lilac → magenta-violet). Urban PM is brick red-brown (not traffic-light red). When the alert clears, dust goes to yellow (not orange) and gas to blue, then the strip goes dark. Alert RGB is ~6–16% of full (was ~8–55%), in the same dim range as Always on 10%. Always on CO₂/PM warning steps follow the same split. Green still means OK. Urban LEDs are unchanged.
