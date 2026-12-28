@@ -6,7 +6,7 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ### Licensing
 
-- **ZMOD4510 support moved out of the main firmware** — The Renesas NO₂/O₃ algorithm ships only as closed binary libraries, which GPL-3.0 firmware must not link. Every Urban and Insight build is now compiled with `ALTRUIST_NO_ZMOD4510`, without the Renesas libraries. Urban and Insight boards have no ZMOD4510; only DIY devices with an external sensor lose O₃/NO₂ readings after this update. A separate DIY branch for such drivers is planned.
+- **ZMOD4510 support removed** — The Renesas ZMOD4510 libraries and SDK sources are licensed by Renesas for in-company use and must not be combined with GPL code without Renesas' written consent. They are removed from the firmware and the repository. Urban and Insight boards have no ZMOD4510; DIY devices with an external ZMOD4510 lose O₃/NO₂ readings with this build.
 
 ### Improvements
 
