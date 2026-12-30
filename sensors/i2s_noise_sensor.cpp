@@ -63,7 +63,10 @@ bool I2SNoiseSensor::begin() {
     last_send_time = millis();
     debug_outln_info(F("I2S Noise Sensor started with fetch interval (sec): "), String(sending_timeout/1000));
     if (!ok) {
-        logSupportEvent(DEBUG_ERROR, F("sensor"), F("i2s_init_failed"));
+        // "No signal" means the I2S driver runs but the data line is flat: no microphone or a broken wire.
+        const NoiseMeterProbe &probe = noiseMeterProbe();
+        const bool no_signal = strcmp(probe.result, "no_activity") == 0;
+        logSupportEvent(DEBUG_ERROR, F("sensor"), no_signal ? F("i2s_no_signal") : F("i2s_init_failed"), probe.error);
     }
     // Stay in activeSensors so a failed first read can recover (#195).
     return true;
