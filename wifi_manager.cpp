@@ -23,10 +23,6 @@ extern DisplayManager displayManager;
 extern button_pressed_t btn_press;
 #endif
 
-#if defined(ESP32)
-// Declared in Arduino-ESP32 WiFiGeneric.cpp; used to update hostname after STA is already up.
-esp_netif_t *get_esp_interface_netif(esp_interface_t interface);
-#endif
 
 bool wificonfig_loop;
 struct struct_wifiInfo *wifiInfo = nullptr;
@@ -37,6 +33,53 @@ static uint8_t s_portal_wifi_count = 0;
 static unsigned long s_last_portal_wifi_scan_ms = 0;
 static unsigned long s_portal_loop_started_ms = 0;
 static uint8_t s_portal_followup_scans = 0;
+static bool s_portal_sta_join_pending = false;
+static unsigned long s_portal_sta_join_request_ms = 0;
+static unsigned long s_portal_last_sta_begin_ms = 0;
+static bool s_portal_saved_sta_ok = false;
+/** True if this portal session got a guest POST (do not auto-leave; success page + restart owns that). */
+static bool s_portal_user_submitted_join = false;
+static volatile bool s_portal_exit_requested = false;
+static unsigned long s_guest_success_restart_deadline_ms = 0;
+
+static void wifiPortalBeginSavedStation() {
+	wifiGuestPortalPrepareStaJoin();
+	wifiApplyStaHostname();
+	if (cfg::wlannopwd) {
+		debug_outln_info(F("No password"));
+		WiFi.begin(cfg::wlanssid);
+	} else {
+		WiFi.begin(cfg::wlanssid, cfg::wlanpwd);
+	}
+	s_portal_last_sta_begin_ms = millis();
+}
+
+static void wifiPortalRetrySavedStation() {
+	if (!wifiHasSavedStationCredentials() || s_portal_sta_join_pending) {
+		return;
+	}
+	if (wifiGuestPortalStaReady()) {
+		return;
+	}
+	if (s_portal_last_sta_begin_ms != 0 &&
+	    msSince(s_portal_last_sta_begin_ms) < WIFI_PORTAL_SAVED_RETRY_MS) {
+		return;
+	}
+	debug_outln_info(F("[WiFi] Portal: retry saved SSID"), String(cfg::wlanssid));
+	wifiPortalBeginSavedStation();
+}
+
+static void wifiPortalMaybeLeaveOnSavedSta() {
+	if (s_portal_user_submitted_join || s_guest_success_restart_deadline_ms != 0) {
+		return;
+	}
+	if (!wifiHasSavedStationCredentials() || !wifiGuestPortalStaReady()) {
+		return;
+	}
+	debug_outln_info(F("[WiFi] Portal: saved SSID is up, leaving setup AP"));
+	s_portal_saved_sta_ok = true;
+	s_portal_exit_requested = true;
+}
 
 static void wifiReadNetworkInfo(uint8_t scan_index, struct_wifiInfo& out) {
 	String SSID;
@@ -134,6 +177,11 @@ void wifiPortalMaybeRescan(void) {
 	if (s_portal_loop_started_ms == 0) {
 		return;
 	}
+	// A scan during STA associate / DHCP can drop the join (guest POST or saved-SSID retry).
+	if (s_portal_last_sta_begin_ms != 0 &&
+	    msSince(s_portal_last_sta_begin_ms) < WIFI_STA_RECOVERY_GRACE_MS) {
+		return;
+	}
 	if (s_portal_followup_scans == 0 && msSince(s_portal_loop_started_ms) >= 2500UL) {
 		wifiPortalRescan();
 		s_portal_followup_scans = 1;
@@ -152,11 +200,7 @@ struct_wifiInfo* wifiPortalScanCache(uint8_t* out_count) {
 	return s_portal_wifi_cache;
 }
 
-static volatile bool s_portal_exit_requested = false;
-
 static volatile bool s_user_portal_request = false;
-
-static unsigned long s_guest_success_restart_deadline_ms = 0;
 
 void guestSuccessMarkRestartPending(void) {
 	s_guest_success_restart_deadline_ms = millis() + GUEST_SUCCESS_PAGE_DELAY_MS;
@@ -447,10 +491,7 @@ void wifiApplyStaHostname(void) {
 
 	// Arduino only pushes NetworkManager hostname into esp_netif when STA is first enabled.
 	// Captive portal / recovery often already have STA up (AP_STA), so apply directly too.
-	esp_netif_t *netif = get_esp_interface_netif(ESP_IF_WIFI_STA);
-	if (!netif) {
-		netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
-	}
+	esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
 	if (netif) {
 		const esp_err_t err = esp_netif_set_hostname(netif, host);
 		if (err != ESP_OK) {
@@ -467,23 +508,40 @@ void wifiApplyStaHostname(void) {
 #endif
 }
 
+void wifiGuestPortalRequestStaJoin(void) {
+	s_portal_sta_join_pending = true;
+	s_portal_sta_join_request_ms = millis();
+	s_portal_user_submitted_join = true;
+}
+
+void wifiGuestPortalProcessPendingStaJoin(void) {
+	if (!s_portal_sta_join_pending) {
+		return;
+	}
+	if (msSince(s_portal_sta_join_request_ms) < 800UL) {
+		return;
+	}
+	s_portal_sta_join_pending = false;
+	debug_outln_info(F("[WiFi] Guest portal: STA join started"));
+	wifiPortalBeginSavedStation();
+}
+
 void wifiGuestPortalPrepareStaJoin(void) {
 #if defined(ESP32) || defined(ESP8266)
 	debug_outln_info(F("[WiFi] Guest portal: preparing STA join"));
-	WiFi.disconnect(true, false);
-	const unsigned long deadline = millis() + 1200UL;
+	// Keep the setup AP up: disconnect(true) turns STA off and can drop the phone.
+	WiFi.disconnect(false, false);
+	const unsigned long deadline = millis() + 400UL;
 	while (millis() < deadline) {
 		yield();
-		delay(50);
-		if (WiFi.status() == WL_DISCONNECTED) {
+		delay(20);
+		if (WiFi.status() == WL_DISCONNECTED || WiFi.status() == WL_IDLE_STATUS) {
 			break;
 		}
 	}
-	delay(80);
 	if (WiFi.getMode() != WIFI_AP_STA) {
 		WiFi.mode(WIFI_AP_STA);
 	}
-	delay(50);
 #endif
 }
 
@@ -555,6 +613,10 @@ void wifiConfig(SensorWebServer &webserver) {
 	// Track portal state in the wifi module too (used by LED policy).
 	wificonfig_loop = true;
 	s_portal_exit_requested = false;
+	s_portal_saved_sta_ok = false;
+	s_portal_user_submitted_join = false;
+	s_portal_last_sta_begin_ms = 0;
+	s_portal_sta_join_pending = false;
 	guestSuccessClearRestartPending();
 	webserver.setWifiConfigLoop(true);
 
@@ -607,6 +669,9 @@ void wifiConfig(SensorWebServer &webserver) {
 		dnsServer.processNextRequest();
 		wifiPortalMaybeRescan();
 		webserver.handleClient();
+		wifiGuestPortalProcessPendingStaJoin();
+		wifiPortalMaybeLeaveOnSavedSta();
+		wifiPortalRetrySavedStation();
 		improv_serial_loop();
 		wifiProcessImprovProvisionRestart();
 		guestSuccessProcessPendingRestart();
@@ -625,7 +690,11 @@ void wifiConfig(SensorWebServer &webserver) {
 			esp_restart();
 		}
 		if (s_portal_exit_requested) {
-			debug_outln_info(F("WiFi config portal: credentials saved, leaving portal"));
+			if (s_portal_saved_sta_ok) {
+				debug_outln_info(F("WiFi config portal: saved STA ready, leaving portal"));
+			} else {
+				debug_outln_info(F("WiFi config portal: credentials saved, leaving portal"));
+			}
 			break;
 		}
 #if defined(ESP8266)
@@ -639,18 +708,24 @@ void wifiConfig(SensorWebServer &webserver) {
 	dnsServer.stop();
 	delay(100);
 
-	debug_outln_info(FPSTR(DBG_TXT_CONNECTING_TO), cfg::wlanssid);
-
-	WiFi.mode(WIFI_OFF);
-	delay(80);
-	wifiApplyStaHostname();
-	WiFi.mode(WIFI_STA);
-	wifiApplyStaHostname();
-	if (cfg::wlannopwd) {
-		debug_outln_info(F("No password"));
-		WiFi.begin(cfg::wlanssid);
+	if (s_portal_saved_sta_ok && wifiGuestPortalStaReady()) {
+		debug_outln_info(F("[WiFi] Portal: keeping saved STA "), WiFi.localIP().toString());
+		wifiApplyStaHostname();
+		WiFi.mode(WIFI_STA);
+		wifiApplyStaHostname();
 	} else {
-		WiFi.begin(cfg::wlanssid, cfg::wlanpwd);
+		debug_outln_info(FPSTR(DBG_TXT_CONNECTING_TO), cfg::wlanssid);
+		WiFi.mode(WIFI_OFF);
+		delay(80);
+		wifiApplyStaHostname();
+		WiFi.mode(WIFI_STA);
+		wifiApplyStaHostname();
+		if (cfg::wlannopwd) {
+			debug_outln_info(F("No password"));
+			WiFi.begin(cfg::wlanssid);
+		} else {
+			WiFi.begin(cfg::wlanssid, cfg::wlanpwd);
+		}
 	}
 
 	debug_outln_info(F("---- Result Webconfig ----"));
@@ -753,13 +828,12 @@ bool connectWifi(SensorWebServer &webserver, bool station_join_already_started) 
 		wifiApplyStaJoinStart();
 	}
 
-	// Bounded wait on boot; if STA fails and credentials are saved, setup() skips AP and relies on runtime reconnect.
-	// 200 ms * N ≈ previous 500 ms * (N/2.5); first loop iteration checks immediately in waitForWifiToConnect.
+	// Bounded wait on boot; first loop iteration checks immediately in waitForWifiToConnect.
 #if defined(ALTRUIST_INSIGHT)
-	// Insight: ~10 s cap (50 * 200 ms), same order of magnitude as old 20 * 500 ms; worker reconnect handles slow DHCP.
-	waitForWifiToConnect(50, 200);
+	// Insight: ~30 s (was ~10 s). Mesh/DHCP after a room move can miss the old cap; portal still retries (#221).
+	waitForWifiToConnect(WIFI_INSIGHT_BOOT_CONNECT_POLLS, WIFI_CONNECT_POLL_MS);
 #else
-	waitForWifiToConnect(75, 200);
+	waitForWifiToConnect(WIFI_URBAN_BOOT_CONNECT_POLLS, WIFI_CONNECT_POLL_MS);
 #endif
 
 	debug_outln_info(emptyString);
@@ -814,6 +888,10 @@ bool wifiApplyImprovCredentials(const String& ssid, const String& password) {
 		WiFi.begin(cfg::wlanssid);
 	} else {
 		WiFi.begin(cfg::wlanssid, cfg::wlanpwd);
+	}
+	s_portal_last_sta_begin_ms = millis();
+	if (keep_setup_ap) {
+		s_portal_user_submitted_join = true;
 	}
 
 	// ESP Web Tools waits ~45 s for the WIFI_SETTINGS RPC result. Stay under that

@@ -20,7 +20,13 @@ enum class ColorName {
     BLUE_LED,
     ORANGE_LED,
     YELLOW_LED,
-    DARKBLUE_LED
+    DARKBLUE_LED,
+    PURPLE_LED,
+    VIOLET_LED,
+    MAGENTA_LED,
+    BROWN_LED,
+    RUST_LED,
+    REDBROWN_LED
 };
 
 // Sensor threshold configurations
@@ -59,9 +65,13 @@ class LedControllerInsight {
             : sensors_data(_data), mutex(_mutex), pixels(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800) {}
         void init();
         void process();
+        /** True while CO2 is pulsing — LED task should tick ~100 ms. */
+        bool wantsHighRateLedTicks() const;
         /** After a synchronous boot paint, allow another refresh after delay_ms (then normal REFRESH_INTERVAL cadence). */
         void scheduleNextLedRefresh(unsigned long delay_ms);
         void setSleepMode(bool enabled);
+        /** Soft white bar while Loading / Connecting. Fades in and out. */
+        void setLoadingLights(bool on);
 
     private:
         static const uint8_t SEGMENT_COUNT = 11;
@@ -71,14 +81,43 @@ class LedControllerInsight {
         uint32_t last_refresh_time = 0;
         uint8_t current_time_brightness = 255;
         bool sleep_mode = false;
-        bool co2_alert_on = false;
-        static constexpr float CO2_ALERT_ON_PPM = 1000.0f;
-        static constexpr float CO2_ALERT_OFF_PPM = 950.0f;
-        static constexpr uint8_t CO2_ALERT_BRIGHTNESS = 12;  // of 255
+        bool strip_idle = true;
         bool segment_initialized[SEGMENT_COUNT] = {false};
         uint32_t segment_last_color[SEGMENT_COUNT] = {0};
 
+        unsigned long alert_last_frame_ms = 0;
+        unsigned long alert_last_sample_ms = 0;
+        bool alert_co2_latched = false;
+        bool alert_pm_latched = false;
+        float alert_co2_shown = 0.f;
+        float alert_pm_shown = 0.f;
+        float alert_co2_severity = 0.f;
+        float alert_pm_severity = 0.f;
+        float alert_co2_severity_target = 0.f;
+        float alert_pm_severity_target = 0.f;
+        uint8_t alert_mode_seen = 255;
+        bool skip_segment_pulse = false;
+        bool loading_lights = false;
+        bool alert_dual = false;
+        unsigned long alert_dual_start_ms = 0;
+        bool last_paint_dual_co2 = false;
+        float last_paint_pm_glow = -1.f;
+        float last_paint_co2_env = -1.f;
+        float last_paint_pm_sev = -1.f;
+        float last_paint_co2_sev = -1.f;
+
         void _setAllPixels(uint32_t color);
+        void _clearStripIdle();
+        void _processAlerts();
+        void _resetAlertRuntime();
+        void _sampleAlerts();
+        void _applyAlertBrightness();
+        uint32_t _alertColorCo2(float severity);
+        uint32_t _alertColorPm(float severity);
+        void _paintBreathe(uint8_t from, uint8_t to_ex, uint32_t color, float envelope, unsigned long now);
+        void _paintSolid(uint8_t from, uint8_t to_ex, uint32_t color, float envelope,
+                         bool fade_keep_hue = false);
+        void _fadeLoadingBar(float from, float to);
         uint32_t getColor(ColorName c) {
             switch (c) {
                 case ColorName::RED_LED:    return pixels.Color(255, 0, 0);
@@ -87,6 +126,12 @@ class LedControllerInsight {
                 case ColorName::DARKBLUE_LED:   return pixels.Color(1, 110, 227);
                 case ColorName::YELLOW_LED: return pixels.Color(255, 255, 0);
                 case ColorName::ORANGE_LED: return pixels.Color(245, 102, 7);
+                case ColorName::PURPLE_LED: return pixels.Color(160, 40, 255);
+                case ColorName::VIOLET_LED: return pixels.Color(120, 0, 200);
+                case ColorName::MAGENTA_LED: return pixels.Color(200, 0, 140);
+                case ColorName::BROWN_LED: return pixels.Color(200, 48, 10);
+                case ColorName::RUST_LED: return pixels.Color(220, 28, 6);
+                case ColorName::REDBROWN_LED: return pixels.Color(230, 14, 3);
             }
             return 0;
         }
@@ -97,6 +142,12 @@ class LedControllerInsight {
             if (color == pixels.Color(1, 110, 227)) return "DARKBLUE";
             if (color == pixels.Color(245, 102, 7)) return "ORANGE";
             if (color == pixels.Color(255, 255, 0)) return "YELLOW";
+            if (color == pixels.Color(160, 40, 255)) return "PURPLE";
+            if (color == pixels.Color(120, 0, 200)) return "VIOLET";
+            if (color == pixels.Color(200, 0, 140)) return "MAGENTA";
+            if (color == pixels.Color(200, 48, 10)) return "BROWN";
+            if (color == pixels.Color(220, 28, 6)) return "RUST";
+            if (color == pixels.Color(230, 14, 3)) return "REDBROWN";
             return "NONE";
         }
         // Sensor threshold configuration structure

@@ -83,8 +83,8 @@ const char INTL_CONFIGURATION[] PROGMEM = "Конфигурация";
 #define INTL_DELETE_CONFIG_ALL "Все настройки"
 #define INTL_DELETE_CONFIG_WIFI "Только Wi-Fi"
 #define INTL_DELETE_CONFIG_ALL_DESC "Все данные, сохранённые на устройстве"
-#define INTL_DELETE_CONFIG_WIFI_DESC "Только забыть сохранённую сеть Wi-Fi"
-#define INTL_WIFI_CREDENTIALS_DELETED "Данные Wi-Fi удалены. Можно закрыть эту страницу."
+#define INTL_DELETE_CONFIG_WIFI_DESC "Забыть сохранённую сеть Wi-Fi, пароль веб-интерфейса и пароль хотспота устройства (вернётся заводской). Robonomics identity остаётся. Setup снова спросит пароли."
+#define INTL_WIFI_CREDENTIALS_DELETED "Wi-Fi, пароль веб-интерфейса и пароль хотспота сброшены. Можно закрыть эту страницу."
 #define INTL_CONFIG_TAB_INTEGRATIONS "Экспорт данных"
 #define INTL_CONFIG_PANEL1_INTRO "Wi-Fi, Robonomics, местоположение и какие данные публикуются на карте."
 #define INTL_CONFIG_PANEL2_INTRO "Безопасность, обновления прошивки и расширенные параметры."
@@ -164,13 +164,33 @@ const char INTL_INSIGHT_STANDALONE[] PROGMEM = "Insight standalone (без св�
 #define INTL_GUEST_CONNECTED "Подключено"
 #define INTL_GUEST_CONNECTING "Подключение к Wi‑Fi…"
 #define INTL_GUEST_CONNECTING_HINT "Обычно это занимает несколько секунд. Не закрывайте страницу."
+#define INTL_GUEST_CONNECTING_STALL_HINT "Если экран не меняется, снова подключитесь к хотспоту устройства и откройте настройку."
 #define INTL_GUEST_CONNECT_FAILED "Не удалось подключиться"
 #define INTL_GUEST_CONNECT_FAILED_HINT "Проверьте имя сети и пароль, затем попробуйте снова."
 #define INTL_GUEST_CONNECT_FAILED_INSIGHT "Проверьте имя сети и пароль и попробуйте снова на странице настройки."
 #define INTL_GUEST_WIFI_STEP_TITLE "Wi-Fi подключён"
-#define INTL_GUEST_SETUP_STEP_1_LABEL "Шаг 1 из 2"
-#define INTL_GUEST_SETUP_STEP_2_LABEL "Шаг 2 из 2"
+#define INTL_GUEST_SETUP_STEP_1_LABEL "Шаг 1 из 3"
+#define INTL_GUEST_SETUP_STEP_2_LABEL "Шаг 2 из 3"
+#define INTL_GUEST_SETUP_STEP_3_LABEL "Шаг 3 из 3"
 #define INTL_GUEST_SETUP_STEP_1_TITLE "Подключение к Wi-Fi"
+#define INTL_GUEST_SETUP_PASSWORDS_TITLE "Пароли устройства"
+#define INTL_GUEST_SETUP_PASSWORDS_INTRO "Задайте оба пароля до конца настройки. Они могут совпадать."
+#define INTL_GUEST_SHOW_PASSWORDS "Показать пароли"
+#define INTL_GUEST_SHOW_PASSWORD "Показать пароль"
+#define INTL_GUEST_HIDE_PASSWORD "Скрыть пароль"
+#define INTL_GUEST_FS_PWD_LABEL "Пароль точки доступа устройства"
+#define INTL_GUEST_FS_PWD_HINT "Это пароль собственной Wi‑Fi точки устройства, не домашнего Wi‑Fi. Он понадобится, когда снова откроется хотспот настройки."
+#define INTL_GUEST_WWW_PWD_LABEL "Пароль веб-интерфейса"
+#define INTL_GUEST_WWW_PWD_HINT "Нужен, чтобы скачать ключ владельца, бэкап с секретами, восстановить бэкап или установить ключ. Обычные страницы хаба остаются открытыми."
+#define INTL_GUEST_SETUP_PASSWORD_ERROR "Оба пароля не короче 8 символов. Пароль хотспота не может быть заводским."
+#define INTL_FS_PWD_HINT "Пароль хотспота настройки устройства, не домашнего Wi‑Fi."
+#define INTL_WWW_PASSWORD_HINT "Нужен для ключа и бэкапа, даже если вход на страницы выключен. Имя пользователя по умолчанию — admin."
+#define INTL_WWW_PASSWORD_SET_HINT "Пароль задан (точки). Оставьте пустым, чтобы не менять. Нужен для бэкапа, даже если вход на страницы выключен. Пользователь — admin, если вы его не меняли."
+#define INTL_DEVICE_BACKUP_BAD_PASSWORD "Неверный пароль веб-интерфейса."
+#define INTL_DEVICE_BACKUP_NEED_UNLOCK "Введите пароль веб-интерфейса, чтобы скачать или восстановить копию."
+#define INTL_DEVICE_BACKUP_AUTH_HINT "Введите пароль веб-интерфейса здесь (пользователь admin, если вы его не меняли). Тот же пароль для скачивания и restore."
+#define INTL_DEVICE_BACKUP_NEED_PASSWORD "Пароль веб-интерфейса ещё не задан, поэтому бэкап и восстановление закрыты."
+#define INTL_DEVICE_BACKUP_NEED_PASSWORD_LINK "Задать в Аутентификации"
 #define INTL_GUEST_INSIGHT_FINISH_HINT "Нажмите «Дальше», чтобы завершить настройку и перезагрузить устройство."
 #define INTL_GUEST_INSIGHT_AUTO_FINISH_HINT "Если не нажать «Дальше», настройка завершится в автономном режиме через"
 #define INTL_GUEST_INSIGHT_AUTO_FINISH_SUFFIX "с (автономный режим)."
@@ -204,8 +224,6 @@ const char INTL_NEO6M[] PROGMEM = "GPS (NEO 6M)";
 #define INTL_RWS_OWNER INTL_RWS_OWNER
 const char INTL_RWS_OWNER[] PROGMEM = "Адрес владельца подписки (legacy)";
 #define INTL_RWS_OWNER_HINT "Старая схема: RWS-подписка для datalog и шифрования. Не ключ устройства и не master seed (//0, //1)."
-#define INTL_NODE_ID INTL_NODE_ID
-const char INTL_NODE_ID[] PROGMEM = "ID узла CPS (0 = не задан)";
 #define INTL_GROUP_MENU "Группа устройств (RWS)"
 #define INTL_GROUP_INTRO "Выберите режим участия в Robonomics Web Services (owner и on-chain список устройств)."
 #define INTL_GROUP_MODE_TITLE "Режим работы"
@@ -253,30 +271,18 @@ const char INTL_NODE_ID[] PROGMEM = "ID узла CPS (0 = не задан)";
 #define INTL_DEVICE_BACKUP_RESTORE_OK "Резервная копия восстановлена. Перезапуск…"
 #define INTL_DEVICE_BACKUP_RESTORE_FAILED "Не удалось восстановить резервную копию. Проверьте формат файла."
 #define INTL_PROVISION_TITLE "Установка ключа сенсора"
-#define INTL_PROVISION_INTRO "Считайте MASTER_SEED//N в этом браузере и на устройство уйдёт только hex. Сид-фраза с компьютера не отправляется."
-#define INTL_PROVISION_CARD_HINT "Заменить ключ устройства из master seed Sensor.Social (hard-derivation //N)."
+#define INTL_PROVISION_INTRO "Вставьте 64-символьный hex ключа этого сенсора (Ed25519). MASTER_SEED//N считайте на компьютере (cps identity inspect), не на устройстве."
+#define INTL_PROVISION_CARD_HINT "Установка 64-hex ключа Ed25519. Сид-фраза на устройство не вводится."
 #define INTL_PROVISION_OPEN "Открыть установку ключа"
 #define INTL_PROVISION_CURRENT "Текущий адрес"
-#define INTL_PROVISION_SEED "Master seed"
-#define INTL_PROVISION_SEED_HINT "Фраза из 12/24 слов из коробки или 64 hex корневого ключа. На устройство не отправляется."
-#define INTL_PROVISION_PASSWORD "Пароль деривации"
-#define INTL_PROVISION_PASSWORD_HINT "Обычно пусто. Только если сид создавали с паролем."
-#define INTL_PROVISION_INDEX "Индекс сенсора N"
-#define INTL_PROVISION_INDEX_HINT "0 — первый сенсор, 1 — второй и так далее. Путь MASTER_SEED//N."
-#define INTL_PROVISION_DERIVE "Посчитать локально"
-#define INTL_PROVISION_PATH "Путь"
-#define INTL_PROVISION_ADDRESS "Полученный адрес"
-#define INTL_PROVISION_HEX "Ключ (hex)"
+#define INTL_PROVISION_HEX "Ключ сенсора (hex)"
+#define INTL_PROVISION_HEX_HINT "64 hex-символа (можно с 0x). Только дочерний ключ — не мнемоника."
 #define INTL_PROVISION_ACK "Понимаю, что это заменит ключ на этом устройстве"
 #define INTL_PROVISION_INSTALL "Установить на это устройство"
-#define INTL_PROVISION_ERR_MNEMONIC "Некорректная сид-фраза."
-#define INTL_PROVISION_ERR_INDEX "Индекс должен быть 0 или целое положительное число."
-#define INTL_PROVISION_ERR_CRYPTO "Не удалось посчитать ключ. Проверьте сид и индекс."
+#define INTL_PROVISION_ERR_HEX "Нужен ключ из 64 hex-символов."
 #define INTL_PROVISION_ERR_INSTALL "Не удалось записать ключ на устройство."
 #define INTL_PROVISION_CONFIRM "Заменить ключ на этом устройстве? Оно перезапустится. Текущий адрес сменится, если ключ другой."
 #define INTL_PROVISION_OK "Ключ сохранён. Устройство перезапускается…"
-#define INTL_PROVISION_MISMATCH "Адрес устройства не совпал с посчитанным."
-#define INTL_PROVISION_NEED_BROWSER "Не удалось посчитать ключ в этом браузере. Попробуйте другой браузер или обновите Chrome."
 #define INTL_GUEST_RESTORE_HINT "Есть резервная копия до сброса? Восстановите её здесь — вернутся Wi‑Fi, ключ владельца и настройки, затем устройство перезапустится."
 #define INTL_GROUP_OWNER_ACCESS_TITLE "Доступ для карты (self-owner)"
 #define INTL_GROUP_OWNER_ACCESS_HINT "Это устройство — само себе владелец. После Save один раз скачивается секретный JSON — импортируйте его при входе на sensors.map. Храните файл приватно (локальный HTTP не шифруется)."
@@ -312,11 +318,17 @@ const char INTL_NODE_ID[] PROGMEM = "ID узла CPS (0 = не задан)";
 #define INTL_DESK_TITLE_CLIMATE_URBAN "КЛИМАТ URBAN"
 #define INTL_DESK_TITLE_CLIMATE_INSIGHT "КЛИМАТ INSIGHT"
 #define INTL_DESK_TITLE_CO2 "CO2"
+#define INTL_DESK_TITLE_VOC "VOC"
 #define INTL_DESK_TITLE_NOISE "ШУМ"
 #define INTL_DESK_TITLE_PRESSURE "ДАВЛЕНИЕ"
 #define INTL_DESK_FOOTER_AIR "ВОЗДУХ"
 #define INTL_DESK_FOOTER_CLIMATE "КЛИМАТ"
 #define INTL_DESK_FOOTER_CO2 "CO2"
+#define INTL_DESK_FOOTER_VOC "VOC"
+#define INTL_DESK_VOC_UNIT "ppb"
+#define INTL_DESK_VOC_NOTE "Относительно, не лабораторно"
+#define INTL_DESK_VOC_BETA "БЕТА"
+#define INTL_DESK_VOC_WARMUP "Прогрев"
 #define INTL_DESK_FOOTER_NOISE "ШУМ"
 #define INTL_DESK_FOOTER_PRESSURE "ДАВЛЕНИЕ"
 #define INTL_DESK_BAND_GOOD "Норма"
@@ -346,6 +358,8 @@ const char INTL_NODE_ID[] PROGMEM = "ID узла CPS (0 = не задан)";
 #define INTL_DESK_GRAPH_LOUD "Громче всего в %02u:00"
 #define INTL_DESK_GRAPH_HUM_LOW "Влажность низкая"
 #define INTL_DESK_GRAPH_HUM_HIGH "Влажность высокая"
+#define INTL_DESK_GRAPH_VOC_CALM "В основном норма"
+#define INTL_DESK_GRAPH_VOC_HIGH "Держался высоким"
 const char INTL_ROBONOMICS_PUBLIC_NODE[] PROGMEM = "Адрес публичной ноды Робономики";
 const char INTL_ROBONOMICS_CONNECTIVITY_HOST[] PROGMEM = "Хост Robonomics Map (connectivity)";
 const char INTL_ROBONOMICS_CONNECTIVITY_HOSTS[] PROGMEM = "Пул хостов Robonomics Map (по одному в строке)";
@@ -358,7 +372,7 @@ const char INTL_ROBONOMICS_CONNECTIVITY_CUSTOM_LABEL[] PROGMEM = "Свой хо�
 const char INTL_MAP_SEND_CSV[] PROGMEM = "Отправлять JSON/CSV на карту (текущий connectivity)";
 const char INTL_MAP_SEND_PROTO[] PROGMEM = "Отправлять protobuf (новый протокол)";
 const char INTL_MAP_PROTO_HOST[] PROGMEM = "URL protobuf (пусто = адрес из прошивки)";
-const char INTL_MAP_DUAL_HINT[] PROGMEM = "Можно включить оба. Сначала protobuf; JSON — запасной, если protobuf не ушёл. Datalog не дублируется.";
+const char INTL_MAP_DUAL_HINT[] PROGMEM = "Можно включить оба. Сначала protobuf; JSON — запасной, если protobuf не ушёл. Снимите обе галочки, чтобы не отправлять на карту. Datalog не дублируется.";
 const char INTL_LORA_UART_ENABLED[] PROGMEM = "Отправлять в Meshtastic (LoRa UART)";
 const char INTL_LORA_UART_INTERVAL[] PROGMEM = "Интервал отправки в LoRa (с)";
 const char INTL_LORA_DEST_NODE[] PROGMEM = "Meshtastic получатель (!xxxxxxxx)";
@@ -456,6 +470,13 @@ const char INTL_DEBUG_LEVEL[] PROGMEM = "Уровень&nbsp;отладки";
 const char INTL_MEASUREMENT_INTERVAL[] PROGMEM = "Интервал отправки данных (с)";
 const char INTL_LEDS_BRIGHTNESS[] PROGMEM = "Яркость светодиодов (%)";
 const char INTL_LEDS_ON[] PROGMEM = "Включить светодиоды";
+#define INTL_LEDS_MODE_GROUP "Режим светодиодов"
+#define INTL_LEDS_MODE_OFF "Выкл"
+#define INTL_LEDS_MODE_OFF_HINT "Лента не горит."
+#define INTL_LEDS_MODE_ALWAYS "Всегда"
+#define INTL_LEDS_MODE_ALWAYS_HINT "Радужные сегменты по датчикам. Ночное расписание работает как раньше."
+#define INTL_LEDS_MODE_ALERTS "Тревоги"
+#define INTL_LEDS_MODE_ALERTS_HINT "Горит только при грязном воздухе или высоком CO2: от янтарного к красному. CO2 пульсирует, PM с Urban — ровное свечение. Оба: вся лента по очереди, по 30 с. Ночью не гаснет."
 const char INTL_LEDS_OFF_HOUR[] PROGMEM = "Выключать в (местный час)";
 const char INTL_LEDS_ON_HOUR[] PROGMEM = "Включать снова в (местный час)";
 const char INTL_LEDS_SCHEDULE_HINT[] PROGMEM = "Целые часы по местному времени устройства (0 = полночь, 23 = 23:00). За ~2 часа до выключения яркость плавно снижается. Одинаковые значения — без ночного выключения.";
@@ -550,6 +571,16 @@ const char INTL_PRESSURE[] PROGMEM = "Давление воздуха";
 const char INTL_GAS_RESISTANCE[] PROGMEM = "Сопротивление газа (сырое)";
 #define INTL_GAS_BASELINE INTL_GAS_BASELINE
 const char INTL_GAS_BASELINE[] PROGMEM = "Базовый уровень газа";
+#define INTL_GAS_RCLEAN INTL_GAS_RCLEAN
+const char INTL_GAS_RCLEAN[] PROGMEM = "VOC R clean";
+#define INTL_GAS_RTARGET INTL_GAS_RTARGET
+const char INTL_GAS_RTARGET[] PROGMEM = "VOC R target";
+#define INTL_GAS_STATUS INTL_GAS_STATUS
+const char INTL_GAS_STATUS[] PROGMEM = "BME68x status";
+#define INTL_GAS_RANGE INTL_GAS_RANGE
+const char INTL_GAS_RANGE[] PROGMEM = "BME68x gas range";
+#define INTL_GAS_VARIANT INTL_GAS_VARIANT
+const char INTL_GAS_VARIANT[] PROGMEM = "BME68x variant";
 #define INTL_VOC_SPIKES_TODAY INTL_VOC_SPIKES_TODAY
 const char INTL_VOC_SPIKES_TODAY[] PROGMEM = "Всплески VOC сегодня";
 #define INTL_VOC_ORGANIC INTL_VOC_ORGANIC
@@ -567,7 +598,11 @@ const char INTL_VOC_INDEX[] PROGMEM = "Уровень VOC";
 #define INTL_VOC_AU INTL_VOC_AU
 const char INTL_VOC_AU[] PROGMEM = "из 100";
 #define INTL_VOC_INDEX_HINT INTL_VOC_INDEX_HINT
-const char INTL_VOC_INDEX_HINT[] PROGMEM = "0 — как обычно у Altruist Insight, 100 — заметно больше органических газов";
+const char INTL_VOC_INDEX_HINT[] PROGMEM = "1 — чистый воздух, 100 — заметно больше органических газов";
+#define INTL_VOC_PPB INTL_VOC_PPB
+const char INTL_VOC_PPB[] PROGMEM = "VOC";
+#define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
+const char INTL_VOC_PPB_HINT[] PROGMEM = "Бета. Относительно обычного воздуха этой комнаты, не лабораторный TVOC. Первую неделю база ещё набирается, улучшения последуют в следующих обновлениях.";
 const char INTL_RADIATION[] PROGMEM = "Радиация";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";
@@ -602,6 +637,7 @@ const char INTL_SIGNAL_QUALITY[] PROGMEM = "Качество";
 #define INTL_TOPBAR_SEND_ISSUE "Ошибка отправки"
 #define INTL_TOPBAR_SEND_OK "ОК"
 #define INTL_TOPBAR_SEND_ERR "Не отправлено"
+#define INTL_TOPBAR_SEND_OFF "Выкл"
 #define INTL_TOPBAR_LAST_SEND "Последняя отправка"
 #define INTL_TOPBAR_NO_SENDS "Пока без отправок"
 #define INTL_TOPBAR_MAP "Map"

@@ -45,7 +45,6 @@ enum ConfigShapeId {
 	Config_robonomics_proto_connectivity_host,
 	Config_map_send_csv,
 	Config_map_send_proto,
-	Config_node_id,
 	Config_rws_auto_register,
 	Config_rws_group_mode,
 	Config_rws_group_id,
@@ -97,6 +96,7 @@ enum ConfigShapeId {
 	Config_timezone_dst,
 	Config_leds_brightness,
 	Config_leds_on,
+	Config_leds_mode,
 	Config_leds_off_hour,
 	Config_leds_on_hour,
 	Config_analytics_night_start_hour,
@@ -155,7 +155,6 @@ static constexpr char CFG_KEY_ROBONOMICS_CONNECTIVITY_HOSTS[] PROGMEM = "robonom
 static constexpr char CFG_KEY_ROBONOMICS_PROTO_CONNECTIVITY_HOST[] PROGMEM = "robonomics_proto_connectivity_host";
 static constexpr char CFG_KEY_MAP_SEND_CSV[] PROGMEM = "map_send_csv";
 static constexpr char CFG_KEY_MAP_SEND_PROTO[] PROGMEM = "map_send_proto";
-static constexpr char CFG_KEY_NODE_ID[] PROGMEM = "node_id";
 static constexpr char CFG_KEY_RWS_AUTO_REGISTER[] PROGMEM = "rws_auto_register";
 static constexpr char CFG_KEY_RWS_GROUP_MODE[] PROGMEM = "rws_group_mode";
 static constexpr char CFG_KEY_RWS_GROUP_ID[] PROGMEM = "rws_group_id";
@@ -207,6 +206,7 @@ static constexpr char CFG_KEY_TIMEZONE[] PROGMEM = "timezone";
 static constexpr char CFG_KEY_TIMEZONE_DST[] PROGMEM = "timezone_dst";
 static constexpr char CFG_KEY_LEDS_BRIGHTNESS[] PROGMEM = "leds_brightness";
 static constexpr char CFG_KEY_LEDS_ON[] PROGMEM = "leds_on";
+static constexpr char CFG_KEY_LEDS_MODE[] PROGMEM = "leds_mode";
 static constexpr char CFG_KEY_LEDS_OFF_HOUR[] PROGMEM = "leds_off_hour";
 static constexpr char CFG_KEY_LEDS_ON_HOUR[] PROGMEM = "leds_on_hour";
 static constexpr char CFG_KEY_ANALYTICS_NIGHT_START_HOUR[] PROGMEM = "analytics_night_start_hour";
@@ -265,7 +265,6 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_String, sizeof(cfg::robonomics_proto_connectivity_host)-1, CFG_KEY_ROBONOMICS_PROTO_CONNECTIVITY_HOST, cfg::robonomics_proto_connectivity_host },
 	{ Config_Type_Bool, 0, CFG_KEY_MAP_SEND_CSV, &cfg::map_send_csv },
 	{ Config_Type_Bool, 0, CFG_KEY_MAP_SEND_PROTO, &cfg::map_send_proto },
-	{ Config_Type_UInt, 0, CFG_KEY_NODE_ID, &cfg::node_id },
 	{ Config_Type_Bool, 0, CFG_KEY_RWS_AUTO_REGISTER, &cfg::rws_auto_register },
 	{ Config_Type_UInt, 0, CFG_KEY_RWS_GROUP_MODE, &cfg::rws_group_mode },
 	{ Config_Type_String, sizeof(cfg::rws_group_id)-1, CFG_KEY_RWS_GROUP_ID, cfg::rws_group_id },
@@ -317,6 +316,7 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_String, sizeof(cfg::timezone_dst)-1, CFG_KEY_TIMEZONE_DST, cfg::timezone_dst },
 	{ Config_Type_UInt, 0, CFG_KEY_LEDS_BRIGHTNESS, &cfg::leds_brightness },
 	{ Config_Type_Bool, 0, CFG_KEY_LEDS_ON, &cfg::leds_on },
+	{ Config_Type_UInt, 0, CFG_KEY_LEDS_MODE, &cfg::leds_mode },
 	{ Config_Type_UInt, 0, CFG_KEY_LEDS_OFF_HOUR, &cfg::leds_off_hour },
 	{ Config_Type_UInt, 0, CFG_KEY_LEDS_ON_HOUR, &cfg::leds_on_hour },
 	{ Config_Type_UInt, 0, CFG_KEY_ANALYTICS_NIGHT_START_HOUR, &cfg::analytics_night_start_hour },

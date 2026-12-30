@@ -17,13 +17,13 @@
 
 // increment on change
 #if defined(ALTRUIST_INSIGHT)
-#define SOFTWARE_VERSION_BASE "R-INS_2026-11.02"
+#define SOFTWARE_VERSION_BASE "R-INS_2026-12"
 #define PM_SENSOR_NAME "Altruist Insight"
 #define DEVICE_MODEL DEVICE_MODEL_INSIGHT
 void firmwareBlockingYieldHook(void);
 #endif
 #if defined(ALTRUIST_URBAN)
-#define SOFTWARE_VERSION_BASE "R-URB_2026-11.01"
+#define SOFTWARE_VERSION_BASE "R-URB_2026-12"
 #define PM_SENSOR_NAME "Altruist Urban"
 #define DEVICE_MODEL DEVICE_MODEL_URBAN
 #endif
@@ -39,6 +39,8 @@ void firmwareBlockingYieldHook(void);
 #define ALTRUIST_BUILD_TARGET "esp32c3"
 #elif defined(CONFIG_IDF_TARGET_ESP32C6)
 #define ALTRUIST_BUILD_TARGET "esp32c6"
+#elif defined(CONFIG_IDF_TARGET_ESP32S31)
+#define ALTRUIST_BUILD_TARGET "esp32s31"
 #else
 #define ALTRUIST_BUILD_TARGET "unknown"
 #endif
@@ -61,6 +63,11 @@ void firmwareBlockingYieldHook(void);
 #define ALTRUIST_BUILD_CHANNEL "stable"
 #define SOFTWARE_VERSION_STR SOFTWARE_VERSION_BASE
 #endif
+
+#define ALTRUIST_BUILD_LINE "[BUILD] version=" SOFTWARE_VERSION_STR \
+	" channel=" ALTRUIST_BUILD_CHANNEL " commit=" ALTRUIST_BUILD_COMMIT \
+	" model=" ALTRUIST_BUILD_MODEL " target=" ALTRUIST_BUILD_TARGET \
+	" language=" ALTRUIST_BUILD_LANGUAGE " profile=" ALTRUIST_BUILD_PROFILE
 
 // OTA is intentionally pinned to Stable artifacts. Testing firmware can be
 // installed explicitly through webflasher/local builds, but OTA must not move
@@ -137,8 +144,10 @@ void firmwareBlockingYieldHook(void);
 #define DESK_PAGE_PRESSURE 4u
 #define DESK_PAGE_CLIMATE_INSIGHT 5u
 #define DESK_PAGE_HUMIDITY DESK_PAGE_CLIMATE_INSIGHT
-#define DESK_PAGE_COUNT 6u
-#define DESK_PAGES_ALL 0x3Fu
+#define DESK_PAGE_VOC 6u
+#define DESK_PAGE_COUNT 7u
+#define DESK_PAGES_ALL 0x7Fu
+#define DESK_PAGES_ALL_V2 0x3Fu
 #define DESK_PAGES_ALL_V1 0x1Fu
 #define DESK_INTERVAL_MIN_S 30u
 #define DESK_INTERVAL_MAX_S 300u
@@ -202,7 +211,7 @@ void firmwareBlockingYieldHook(void);
  * - ALTRUIST_CHANNEL_TESTING identifies testing-channel firmware.
  * - ALTRUIST_HEALTH_TELEMETRY enables UART health telemetry.
  * - ALTRUIST_DEFAULT_LOG_LEVEL sets the initial cfg::debug value.
- * - ALTRUIST_FORCE_LOG_LEVEL sets the minimum effective project log level.
+ * - ALTRUIST_FORCE_LOG_LEVEL sets the minimum debug project log level.
  * - ALTRUIST_BUILD_* strings describe the source and build identity.
  */
 
@@ -225,6 +234,14 @@ constexpr const unsigned long DURATION_BEFORE_FORCED_RESTART_MS = ONE_DAY_IN_MS 
 
 // STA recovery when home Wi‑Fi is configured but link drops (Urban/Insight).
 constexpr const unsigned long WIFI_STA_PERIODIC_RECONNECT_MS = 18000UL;
+/** connectWifi poll interval (waitForWifiToConnect). */
+constexpr const unsigned long WIFI_CONNECT_POLL_MS = 200UL;
+/** Insight boot: wait ~30 s for saved STA (was 10 s / 50 polls). Mesh/DHCP can be slow after a move. */
+constexpr const unsigned WIFI_INSIGHT_BOOT_CONNECT_POLLS = 150;
+/** Urban boot wait (~15 s). */
+constexpr const unsigned WIFI_URBAN_BOOT_CONNECT_POLLS = 75;
+/** While the setup portal is up, retry the saved SSID this often (AP+STA). */
+constexpr const unsigned long WIFI_PORTAL_SAVED_RETRY_MS = 45000UL;
 /**
  * After we initiate a reconnect attempt, give the stack time to associate / run DHCP.
  */
@@ -329,7 +346,7 @@ constexpr const unsigned long URBAN_REDISCOVER_INTERVAL_MS = 5UL * 60UL * 1000UL
 
 #define LED_PIN -1
 
-#elif defined(CONFIG_IDF_TARGET_ESP32C6)
+#elif defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32S31)
 
 // i2s pins
 #ifdef ALTRUIST_URBAN
@@ -450,6 +467,9 @@ constexpr const unsigned long URBAN_REDISCOVER_INTERVAL_MS = 5UL * 60UL * 1000UL
 #ifdef ALTRUIST_INSIGHT
 // #define LED_PIN -1
 #define LED_PIN 11
+#define LEDS_MODE_OFF 0
+#define LEDS_MODE_ALWAYS 1
+#define LEDS_MODE_ALERTS 2
 #endif
 #ifdef ALTRUIST_URBAN
 #define LED_PIN 0
@@ -484,6 +504,11 @@ const char WWW_PASSWORD[] PROGMEM = "";
 // Sensor Wifi config (config mode)
 #define FS_SSID ""
 #define FS_PWD "123456789"
+/** Guest setup / WPA2 hotspot: 8–63. Web UI password uses the same minimum. */
+#define SETUP_PASSWORD_MIN_LEN 8
+#define SETUP_AP_PASSWORD_MAX_LEN 63
+/** Shown in password inputs when a value is already stored; ignored on save. */
+#define CFG_PASSWORD_KEEP_MASK "••••••••"
 
 // Where to send the data?
 #define SEND2ROBONOMICS 1
@@ -624,7 +649,7 @@ static const char MEASUREMENT_NAME_INFLUX[] PROGMEM = "feinstaub";
 #define ALTRUIST_DEFAULT_LOG_LEVEL DEBUG_MIN_INFO
 #endif
 
-// Minimum project log level regardless of the value restored into cfg::debug.
+// Debug-only minimum log level. Release support logs are capped at level 3.
 #ifndef ALTRUIST_FORCE_LOG_LEVEL
 #define ALTRUIST_FORCE_LOG_LEVEL 0
 #endif

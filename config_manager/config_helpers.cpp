@@ -186,19 +186,21 @@ void removeWiFiCredentials() {
 		ConfigShapeEntry c;
 		memcpy_P(&c, &configShape[e], sizeof(ConfigShapeEntry));
 		const String s_param(c.cfg_key());
-		if (s_param != "wlanssid" && s_param != "wlanpwd") {
+		if (s_param != "wlanssid" && s_param != "wlanpwd" && s_param != "fs_pwd") {
 			continue;
 		}
 		if (s_param == "wlanssid") {
 			strncpy(c.cfg_val.as_str, "Not Set", c.cfg_len);
 			c.cfg_val.as_str[c.cfg_len] = '\0';
-		} else if (s_param == "wlanpwd")
-		{
+		} else if (s_param == "wlanpwd") {
 			strncpy(c.cfg_val.as_str, "", c.cfg_len);
 			c.cfg_val.as_str[c.cfg_len] = '\0';
+		} else if (s_param == "fs_pwd") {
+			strncpy(c.cfg_val.as_str, FS_PWD, c.cfg_len);
+			c.cfg_val.as_str[c.cfg_len] = '\0';
 		}
-		writeConfig();
 	}
+	writeConfig();
 }
 
 void removeWebUiCredentials() {
@@ -253,6 +255,21 @@ bool config_set_string_by_key(const char* key, const char* value) {
         }
     }
     return false;  // Ключ не найден
+}
+
+bool cfgSetupSecretsReady() {
+	const size_t ap_len = strlen(cfg::fs_pwd);
+	if (ap_len < SETUP_PASSWORD_MIN_LEN || ap_len > SETUP_AP_PASSWORD_MAX_LEN) {
+		return false;
+	}
+	if (strcmp(cfg::fs_pwd, FS_PWD) == 0) {
+		return false;
+	}
+	const size_t www_len = strlen(cfg::www_password);
+	if (www_len < SETUP_PASSWORD_MIN_LEN || www_len >= LEN_CFG_PASSWORD) {
+		return false;
+	}
+	return true;
 }
 
 /*****************************************************************
@@ -556,6 +573,24 @@ void readConfig(bool oldconfig) {
 			cfg::leds_brightness = 100;
 			rewriteConfig = true;
 		}
+#ifdef ALTRUIST_INSIGHT
+		// Missing key after OTA: alerts (2). If the user had already turned LEDs off, stay off.
+		if (json["leds_mode"].isNull()) {
+			cfg::leds_mode = cfg::leds_on ? LEDS_MODE_ALERTS : LEDS_MODE_OFF;
+			rewriteConfig = true;
+		}
+		if (cfg::leds_mode > LEDS_MODE_ALERTS) {
+			cfg::leds_mode = LEDS_MODE_ALERTS;
+			rewriteConfig = true;
+		}
+		{
+			const bool on = (cfg::leds_mode != LEDS_MODE_OFF);
+			if (cfg::leds_on != on) {
+				cfg::leds_on = on;
+				rewriteConfig = true;
+			}
+		}
+#endif
 		// Connectivity regions are only RU / Global now; migrate legacy continent ids.
 		if (strcmp(cfg::current_reg, REGION_RU) != 0 &&
 		    strcmp(cfg::current_reg, REGION_GLOBAL) != 0) {
@@ -563,14 +598,14 @@ void readConfig(bool oldconfig) {
 			cfg::current_reg[sizeof(cfg::current_reg) - 1] = '\0';
 			rewriteConfig = true;
 		}
-		if (strcasecmp(cfg::pressure_unit, PRESSURE_UNIT_HPA) == 0) {
-			if (strcmp(cfg::pressure_unit, PRESSURE_UNIT_HPA) != 0) {
-				strncpy(cfg::pressure_unit, PRESSURE_UNIT_HPA, sizeof(cfg::pressure_unit) - 1);
+		if (strcasecmp(cfg::pressure_unit, PRESSURE_UNIT_MMHG) == 0) {
+			if (strcmp(cfg::pressure_unit, PRESSURE_UNIT_MMHG) != 0) {
+				strncpy(cfg::pressure_unit, PRESSURE_UNIT_MMHG, sizeof(cfg::pressure_unit) - 1);
 				cfg::pressure_unit[sizeof(cfg::pressure_unit) - 1] = '\0';
 				rewriteConfig = true;
 			}
-		} else if (strcmp(cfg::pressure_unit, PRESSURE_UNIT_MMHG) != 0) {
-			strncpy(cfg::pressure_unit, PRESSURE_UNIT_MMHG, sizeof(cfg::pressure_unit) - 1);
+		} else if (strcmp(cfg::pressure_unit, PRESSURE_UNIT_HPA) != 0) {
+			strncpy(cfg::pressure_unit, PRESSURE_UNIT_HPA, sizeof(cfg::pressure_unit) - 1);
 			cfg::pressure_unit[sizeof(cfg::pressure_unit) - 1] = '\0';
 			rewriteConfig = true;
 		}
@@ -623,7 +658,7 @@ void readConfig(bool oldconfig) {
 			} else if (cfg::desk_interval_s > DESK_INTERVAL_MAX_S) {
 				cfg::desk_interval_s = DESK_INTERVAL_MAX_S;
 			}
-			if (cfg::desk_pages == DESK_PAGES_ALL_V1) {
+			if (cfg::desk_pages == DESK_PAGES_ALL_V1 || cfg::desk_pages == DESK_PAGES_ALL_V2) {
 				cfg::desk_pages = DESK_PAGES_ALL;
 			}
 			cfg::desk_pages &= DESK_PAGES_ALL;

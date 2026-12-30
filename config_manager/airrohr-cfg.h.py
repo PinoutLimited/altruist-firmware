@@ -17,7 +17,6 @@ String		robonomics_connectivity_hosts
 String		robonomics_proto_connectivity_host
 Bool		map_send_csv
 Bool		map_send_proto
-UInt		node_id
 Bool		rws_auto_register
 UInt		rws_group_mode
 String		rws_group_id
@@ -69,6 +68,7 @@ String      timezone
 String      timezone_dst
 UInt		leds_brightness
 Bool        leds_on
+UInt        leds_mode
 UInt        leds_off_hour
 UInt        leds_on_hour
 UInt        analytics_night_start_hour

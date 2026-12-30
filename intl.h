@@ -200,6 +200,9 @@
 #ifndef INTL_GUEST_CONNECTING_HINT
 #define INTL_GUEST_CONNECTING_HINT "This usually takes a few seconds. Keep this page open."
 #endif
+#ifndef INTL_GUEST_CONNECTING_STALL_HINT
+#define INTL_GUEST_CONNECTING_STALL_HINT "If this screen stays, reconnect to the device hotspot and open setup again."
+#endif
 #ifndef INTL_GUEST_CONNECT_FAILED
 #define INTL_GUEST_CONNECT_FAILED "Connection failed"
 #endif
@@ -213,13 +216,61 @@
 #define INTL_GUEST_WIFI_STEP_TITLE "Wi-Fi connected"
 #endif
 #ifndef INTL_GUEST_SETUP_STEP_1_LABEL
-#define INTL_GUEST_SETUP_STEP_1_LABEL "Step 1 of 2"
+#define INTL_GUEST_SETUP_STEP_1_LABEL "Step 1 of 3"
 #endif
 #ifndef INTL_GUEST_SETUP_STEP_2_LABEL
-#define INTL_GUEST_SETUP_STEP_2_LABEL "Step 2 of 2"
+#define INTL_GUEST_SETUP_STEP_2_LABEL "Step 2 of 3"
+#endif
+#ifndef INTL_GUEST_SETUP_STEP_3_LABEL
+#define INTL_GUEST_SETUP_STEP_3_LABEL "Step 3 of 3"
 #endif
 #ifndef INTL_GUEST_SETUP_STEP_1_TITLE
 #define INTL_GUEST_SETUP_STEP_1_TITLE "Connect to Wi-Fi"
+#endif
+#ifndef INTL_GUEST_SETUP_PASSWORDS_TITLE
+#define INTL_GUEST_SETUP_PASSWORDS_TITLE "Device passwords"
+#endif
+#ifndef INTL_GUEST_SETUP_PASSWORDS_INTRO
+#define INTL_GUEST_SETUP_PASSWORDS_INTRO "Set both passwords before setup finishes. They can be the same."
+#endif
+#ifndef INTL_GUEST_SHOW_PASSWORDS
+#define INTL_GUEST_SHOW_PASSWORDS "Show passwords"
+#endif
+#ifndef INTL_GUEST_SHOW_PASSWORD
+#define INTL_GUEST_SHOW_PASSWORD "Show password"
+#endif
+#ifndef INTL_GUEST_HIDE_PASSWORD
+#define INTL_GUEST_HIDE_PASSWORD "Hide password"
+#endif
+#ifndef INTL_GUEST_FS_PWD_LABEL
+#define INTL_GUEST_FS_PWD_LABEL "Device hotspot password"
+#endif
+#ifndef INTL_GUEST_FS_PWD_HINT
+#define INTL_GUEST_FS_PWD_HINT "This is the password for the device’s own Wi-Fi access point, not your home Wi-Fi. It is used whenever the configuration hotspot opens again."
+#endif
+#ifndef INTL_GUEST_WWW_PWD_LABEL
+#define INTL_GUEST_WWW_PWD_LABEL "Web UI password"
+#endif
+#ifndef INTL_GUEST_WWW_PWD_HINT
+#define INTL_GUEST_WWW_PWD_HINT "Required to export the owner key, download or restore a backup with secrets, and install a device key. Ordinary hub pages stay open."
+#endif
+#ifndef INTL_GUEST_SETUP_PASSWORD_ERROR
+#define INTL_GUEST_SETUP_PASSWORD_ERROR "Both passwords must be at least 8 characters. The hotspot password cannot be the factory default."
+#endif
+#ifndef INTL_FS_PWD_HINT
+#define INTL_FS_PWD_HINT "Password for the device configuration hotspot, not home Wi-Fi."
+#endif
+#ifndef INTL_WWW_PASSWORD_HINT
+#define INTL_WWW_PASSWORD_HINT "Needed for owner key and backup even if page login is off. Default user name is admin."
+#endif
+#ifndef INTL_WWW_PASSWORD_SET_HINT
+#define INTL_WWW_PASSWORD_SET_HINT "Password is set (dots). Leave blank to keep it. Needed for backup even if page login is off. User name is admin unless you changed it."
+#endif
+#ifndef INTL_DEVICE_BACKUP_BAD_PASSWORD
+#define INTL_DEVICE_BACKUP_BAD_PASSWORD "Wrong Web UI password."
+#endif
+#ifndef INTL_DEVICE_BACKUP_NEED_UNLOCK
+#define INTL_DEVICE_BACKUP_NEED_UNLOCK "Enter the Web UI password to download or restore."
 #endif
 #ifndef INTL_GUEST_INSIGHT_FINISH_HINT
 #define INTL_GUEST_INSIGHT_FINISH_HINT "Press Continue to finish setup and restart the device."
@@ -416,6 +467,15 @@
 #ifndef INTL_DEVICE_BACKUP_HINT
 #define INTL_DEVICE_BACKUP_HINT "Download a full backup (settings + owner key). You can restore it here or import the same file on sensors.map Login."
 #endif
+#ifndef INTL_DEVICE_BACKUP_AUTH_HINT
+#define INTL_DEVICE_BACKUP_AUTH_HINT "Enter the Web UI password here (user admin unless you changed it). Same password for download and restore."
+#endif
+#ifndef INTL_DEVICE_BACKUP_NEED_PASSWORD
+#define INTL_DEVICE_BACKUP_NEED_PASSWORD "A Web UI password is not set yet, so backup and restore are locked."
+#endif
+#ifndef INTL_DEVICE_BACKUP_NEED_PASSWORD_LINK
+#define INTL_DEVICE_BACKUP_NEED_PASSWORD_LINK "Set it in Authentication"
+#endif
 #ifndef INTL_DEVICE_BACKUP_DOWNLOAD
 #define INTL_DEVICE_BACKUP_DOWNLOAD "Download backup"
 #endif
@@ -450,10 +510,10 @@
 #define INTL_PROVISION_TITLE "Install sensor key"
 #endif
 #ifndef INTL_PROVISION_INTRO
-#define INTL_PROVISION_INTRO "Derive MASTER_SEED//N in this browser, then write only the hex to the device. The mnemonic never leaves your computer."
+#define INTL_PROVISION_INTRO "Paste this sensor's 64-character hex Ed25519 key. Derive MASTER_SEED//N on the computer (cps identity inspect), not on the device."
 #endif
 #ifndef INTL_PROVISION_CARD_HINT
-#define INTL_PROVISION_CARD_HINT "Replace this device key from a Sensor.Social master seed (hard derivation //N)."
+#define INTL_PROVISION_CARD_HINT "Install a 64-hex Ed25519 key. No seed phrase on the device."
 #endif
 #ifndef INTL_PROVISION_OPEN
 #define INTL_PROVISION_OPEN "Open key install"
@@ -461,35 +521,11 @@
 #ifndef INTL_PROVISION_CURRENT
 #define INTL_PROVISION_CURRENT "Current address"
 #endif
-#ifndef INTL_PROVISION_SEED
-#define INTL_PROVISION_SEED "Master seed"
-#endif
-#ifndef INTL_PROVISION_SEED_HINT
-#define INTL_PROVISION_SEED_HINT "12/24-word phrase from the box, or 64 hex of the root key. Not sent to the device."
-#endif
-#ifndef INTL_PROVISION_PASSWORD
-#define INTL_PROVISION_PASSWORD "Derivation password"
-#endif
-#ifndef INTL_PROVISION_PASSWORD_HINT
-#define INTL_PROVISION_PASSWORD_HINT "Usually empty. Only if the seed was created with a password."
-#endif
-#ifndef INTL_PROVISION_INDEX
-#define INTL_PROVISION_INDEX "Sensor index N"
-#endif
-#ifndef INTL_PROVISION_INDEX_HINT
-#define INTL_PROVISION_INDEX_HINT "0 for the first sensor, 1 for the second, and so on. Path is MASTER_SEED//N."
-#endif
-#ifndef INTL_PROVISION_DERIVE
-#define INTL_PROVISION_DERIVE "Derive locally"
-#endif
-#ifndef INTL_PROVISION_PATH
-#define INTL_PROVISION_PATH "Path"
-#endif
-#ifndef INTL_PROVISION_ADDRESS
-#define INTL_PROVISION_ADDRESS "Derived address"
-#endif
 #ifndef INTL_PROVISION_HEX
-#define INTL_PROVISION_HEX "Key (hex)"
+#define INTL_PROVISION_HEX "Sensor key (hex)"
+#endif
+#ifndef INTL_PROVISION_HEX_HINT
+#define INTL_PROVISION_HEX_HINT "64 hex characters (optional 0x). Child key only — not the mnemonic."
 #endif
 #ifndef INTL_PROVISION_ACK
 #define INTL_PROVISION_ACK "I understand this replaces the key on this device"
@@ -497,14 +533,8 @@
 #ifndef INTL_PROVISION_INSTALL
 #define INTL_PROVISION_INSTALL "Install on this device"
 #endif
-#ifndef INTL_PROVISION_ERR_MNEMONIC
-#define INTL_PROVISION_ERR_MNEMONIC "Invalid seed phrase."
-#endif
-#ifndef INTL_PROVISION_ERR_INDEX
-#define INTL_PROVISION_ERR_INDEX "Index must be 0 or a positive integer."
-#endif
-#ifndef INTL_PROVISION_ERR_CRYPTO
-#define INTL_PROVISION_ERR_CRYPTO "Could not derive the key. Check the seed and index."
+#ifndef INTL_PROVISION_ERR_HEX
+#define INTL_PROVISION_ERR_HEX "Enter a 64-character hex key."
 #endif
 #ifndef INTL_PROVISION_ERR_INSTALL
 #define INTL_PROVISION_ERR_INSTALL "Could not write the key to the device."
@@ -514,12 +544,6 @@
 #endif
 #ifndef INTL_PROVISION_OK
 #define INTL_PROVISION_OK "Key saved. The device is restarting…"
-#endif
-#ifndef INTL_PROVISION_MISMATCH
-#define INTL_PROVISION_MISMATCH "Device address does not match the derived address."
-#endif
-#ifndef INTL_PROVISION_NEED_BROWSER
-#define INTL_PROVISION_NEED_BROWSER "Could not derive a key in this browser. Try another browser or update Chrome."
 #endif
 #ifndef INTL_GUEST_RESTORE_HINT
 #define INTL_GUEST_RESTORE_HINT "Have a backup from before the reset? Restore it here to bring back Wi‑Fi, owner key, and settings — then the device restarts."
@@ -632,6 +656,9 @@
 #ifndef INTL_DESK_TITLE_CO2
 #define INTL_DESK_TITLE_CO2 "CO2 CONCENTRATION"
 #endif
+#ifndef INTL_DESK_TITLE_VOC
+#define INTL_DESK_TITLE_VOC "VOC"
+#endif
 #ifndef INTL_DESK_TITLE_NOISE
 #define INTL_DESK_TITLE_NOISE "NOISE"
 #endif
@@ -646,6 +673,21 @@
 #endif
 #ifndef INTL_DESK_FOOTER_CO2
 #define INTL_DESK_FOOTER_CO2 "CO2"
+#endif
+#ifndef INTL_DESK_FOOTER_VOC
+#define INTL_DESK_FOOTER_VOC "VOC"
+#endif
+#ifndef INTL_DESK_VOC_UNIT
+#define INTL_DESK_VOC_UNIT "ppb"
+#endif
+#ifndef INTL_DESK_VOC_NOTE
+#define INTL_DESK_VOC_NOTE "Relative, not lab TVOC"
+#endif
+#ifndef INTL_DESK_VOC_BETA
+#define INTL_DESK_VOC_BETA "BETA"
+#endif
+#ifndef INTL_DESK_VOC_WARMUP
+#define INTL_DESK_VOC_WARMUP "Warm up"
 #endif
 #ifndef INTL_DESK_FOOTER_NOISE
 #define INTL_DESK_FOOTER_NOISE "NOISE"
@@ -734,6 +776,12 @@
 #ifndef INTL_DESK_GRAPH_HUM_HIGH
 #define INTL_DESK_GRAPH_HUM_HIGH "Humidity high"
 #endif
+#ifndef INTL_DESK_GRAPH_VOC_CALM
+#define INTL_DESK_GRAPH_VOC_CALM "Mostly typical"
+#endif
+#ifndef INTL_DESK_GRAPH_VOC_HIGH
+#define INTL_DESK_GRAPH_VOC_HIGH "Stayed high this window"
+#endif
 
 #ifndef INTL_NAV_MONITOR
 #define INTL_NAV_MONITOR "Data & status"
@@ -765,6 +813,27 @@
 
 #ifndef INTL_PANEL_TITLE_LEDS
 #define INTL_PANEL_TITLE_LEDS "LEDs"
+#endif
+#ifndef INTL_LEDS_MODE_GROUP
+#define INTL_LEDS_MODE_GROUP "LED mode"
+#endif
+#ifndef INTL_LEDS_MODE_OFF
+#define INTL_LEDS_MODE_OFF "Off"
+#endif
+#ifndef INTL_LEDS_MODE_OFF_HINT
+#define INTL_LEDS_MODE_OFF_HINT "The strip stays dark."
+#endif
+#ifndef INTL_LEDS_MODE_ALWAYS
+#define INTL_LEDS_MODE_ALWAYS "Always on"
+#endif
+#ifndef INTL_LEDS_MODE_ALWAYS_HINT
+#define INTL_LEDS_MODE_ALWAYS_HINT "Rainbow segments for all sensors. Night schedule still applies."
+#endif
+#ifndef INTL_LEDS_MODE_ALERTS
+#define INTL_LEDS_MODE_ALERTS "Alerts"
+#endif
+#ifndef INTL_LEDS_MODE_ALERTS_HINT
+#define INTL_LEDS_MODE_ALERTS_HINT "Lights only when air or CO2 is high, amber to red. CO2 pulses; Urban PM is a steady glow. Both: the whole bar takes turns, 30 s each. Stays on at night."
 #endif
 
 #ifndef INTL_PANEL_TITLE_SLEEP_ANALYTICS
@@ -868,6 +937,9 @@
 #endif
 #ifndef INTL_TOPBAR_SEND_ERR
 #define INTL_TOPBAR_SEND_ERR "Not send"
+#endif
+#ifndef INTL_TOPBAR_SEND_OFF
+#define INTL_TOPBAR_SEND_OFF "Off"
 #endif
 #ifndef INTL_TOPBAR_LAST_SEND
 #define INTL_TOPBAR_LAST_SEND "Last send"
@@ -1140,10 +1212,10 @@
 #define INTL_DELETE_CONFIG_ALL_DESC "Everything stored on the device"
 #endif
 #ifndef INTL_DELETE_CONFIG_WIFI_DESC
-#define INTL_DELETE_CONFIG_WIFI_DESC "Only forget the saved Wi-Fi network"
+#define INTL_DELETE_CONFIG_WIFI_DESC "Forget the saved Wi-Fi network, the Web UI password, and the device hotspot password (back to factory). Robonomics identity stays. Setup will ask for passwords again."
 #endif
 #ifndef INTL_WIFI_CREDENTIALS_DELETED
-#define INTL_WIFI_CREDENTIALS_DELETED "Wi-Fi credentials were deleted. You can close this page."
+#define INTL_WIFI_CREDENTIALS_DELETED "Wi-Fi, Web UI password, and hotspot password were reset. You can close this page."
 #endif
 #ifndef INTL_PANEL_TITLE_DATA_ENCRYPT
 #define INTL_PANEL_TITLE_DATA_ENCRYPT "Encrypt map values"
@@ -1190,9 +1262,6 @@
 #ifndef INTL_RWS_OWNER_HINT
 #define INTL_RWS_OWNER_HINT "Legacy RWS subscription for datalog and encryption. Not the device key and not the master seed (//0, //1)."
 #endif
-#ifndef INTL_NODE_ID
-#define INTL_NODE_ID "CPS node ID (0 = not set)"
-#endif
 #ifndef INTL_PRESSURE_CORRECTION
 #define INTL_PRESSURE_CORRECTION "Pressure correction in hPa"
 #endif
@@ -1235,6 +1304,21 @@
 #ifndef INTL_GAS_BASELINE
 #define INTL_GAS_BASELINE "Gas baseline (Ohm)"
 #endif
+#ifndef INTL_GAS_RCLEAN
+#define INTL_GAS_RCLEAN "VOC R clean"
+#endif
+#ifndef INTL_GAS_RTARGET
+#define INTL_GAS_RTARGET "VOC R target"
+#endif
+#ifndef INTL_GAS_STATUS
+#define INTL_GAS_STATUS "BME68x status"
+#endif
+#ifndef INTL_GAS_RANGE
+#define INTL_GAS_RANGE "BME68x gas range"
+#endif
+#ifndef INTL_GAS_VARIANT
+#define INTL_GAS_VARIANT "BME68x variant"
+#endif
 #ifndef INTL_VOC_SPIKES_TODAY
 #define INTL_VOC_SPIKES_TODAY "VOC spikes today"
 #endif
@@ -1260,7 +1344,13 @@
 #define INTL_VOC_AU "of 100"
 #endif
 #ifndef INTL_VOC_INDEX_HINT
-#define INTL_VOC_INDEX_HINT "0 is typical for Altruist Insight, 100 means much more organic gases"
+#define INTL_VOC_INDEX_HINT "1 is clean air, 100 is much more organic gases"
+#endif
+#ifndef INTL_VOC_PPB
+#define INTL_VOC_PPB "VOC"
+#endif
+#ifndef INTL_VOC_PPB_HINT
+#define INTL_VOC_PPB_HINT "Beta. Relative to this room's usual air, not lab TVOC. The baseline settles over the first week; we keep improving it in updates."
 #endif
 #ifndef INTL_DISP_VOC_LEVEL
 #define INTL_DISP_VOC_LEVEL "level"
@@ -1278,7 +1368,7 @@
 #define INTL_MAP_PROTO_HOST "Protobuf URL (empty = firmware default)"
 #endif
 #ifndef INTL_MAP_DUAL_HINT
-#define INTL_MAP_DUAL_HINT "Both can be on at once. Protobuf goes first; JSON is backup if protobuf fails. Datalog is not duplicated."
+#define INTL_MAP_DUAL_HINT "Both can be on at once. Protobuf goes first; JSON is backup if protobuf fails. Uncheck both to stop sending to the map. Datalog is not duplicated."
 #endif
 #ifndef INTL_LORA_UART_ENABLED
 #define INTL_LORA_UART_ENABLED "Send to Meshtastic (LoRa UART)"
@@ -1321,6 +1411,32 @@
 #endif
 #ifndef INTL_REMOVE_EXTRA_URBAN
 #define INTL_REMOVE_EXTRA_URBAN "Remove"
+#endif
+
+#if defined(INTL_RU)
+#define INTL_SUPPORT_LOG_TITLE "Журнал"
+#define INTL_SUPPORT_OFF "Выключено"
+#define INTL_SUPPORT_ERRORS "Только ошибки"
+#define INTL_SUPPORT_DETAIL "Подробно"
+#define INTL_SUPPORT_MAX_DETAIL "Максимально подробно"
+#define INTL_SUPPORT_STATUS_HINT "Показывает состояние, не меняя режим журнала."
+#define INTL_SUPPORT_FORCED "Эта отладочная прошивка всегда включает подробный журнал; доступны только режимы не ниже заданной детализации."
+#define INTL_SUPPORT_EVENTS "События"
+#define INTL_SUPPORT_STATUS "Снимок состояния"
+#define INTL_SUPPORT_LIMIT "Доступны ошибки и события. Подробная диагностика требует отладочной прошивки."
+#define INTL_SUPPORT_VOLATILE "Режим меняется сразу, без перезагрузки. Чтобы сохранить его, нажмите «Сохранить и перезапустить» в расширенных настройках; устройство перезагрузится."
+#else
+#define INTL_SUPPORT_LOG_TITLE "Logs"
+#define INTL_SUPPORT_OFF "Off"
+#define INTL_SUPPORT_ERRORS "Errors only"
+#define INTL_SUPPORT_DETAIL "Detailed"
+#define INTL_SUPPORT_MAX_DETAIL "Most detailed"
+#define INTL_SUPPORT_STATUS_HINT "Shows device status without changing the log mode."
+#define INTL_SUPPORT_FORCED "This debug firmware always enables detailed logs; only modes at or above that detail are available."
+#define INTL_SUPPORT_EVENTS "Events"
+#define INTL_SUPPORT_STATUS "Status snapshot"
+#define INTL_SUPPORT_LIMIT "Errors and events are available. Detailed diagnostics require debug firmware."
+#define INTL_SUPPORT_VOLATILE "The mode changes immediately without reboot. To keep it, use Save and restart in advanced settings; the device will reboot."
 #endif
 
 #endif

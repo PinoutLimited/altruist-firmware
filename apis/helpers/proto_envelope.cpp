@@ -13,13 +13,11 @@
 #include <Ed25519.h>
 #include <Robonomics.h>
 #include <esp_random.h>
-#include <esp_timer.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
 
 static enum ProtoDest dest_of(int share, int encrypt) {
 	/* encrypt wins: metric goes to private[], not public[]. */
@@ -91,17 +89,12 @@ static void fill_sample(JsonDocument &data, struct ProtoSample *s) {
 	s->dest_co2 = dest_of(cfg::share_co2, cfg::encrypt_co2);
 
 	if (s->insight) {
-		/* SCD41 T/H are used only after warmup; until then BME680. */
-		s->temp_from_scd41 = 0;  // Insight: T/H only from BME680
+		/* Climate T/H from BME680 (board-heat compensation). SCD41 is CO2. */
 		s->has_pressure = json_double(data, BME680_SENSOR_NAME, "pressure", &s->pressure);
 		s->has_co2 = json_double(data, SCD4X_SENSOR_NAME, "co2", &s->co2);
-		if (s->temp_from_scd41) {
-			s->has_temperature = json_double(data, SCD4X_SENSOR_NAME, "temperature", &s->temperature);
-			s->has_humidity = json_double(data, SCD4X_SENSOR_NAME, "humidity", &s->humidity);
-		} else {
-			s->has_temperature = json_double(data, BME680_SENSOR_NAME, "temperature", &s->temperature);
-			s->has_humidity = json_double(data, BME680_SENSOR_NAME, "humidity", &s->humidity);
-		}
+		s->has_temperature = json_double(data, BME680_SENSOR_NAME, "temperature", &s->temperature);
+		s->has_humidity = json_double(data, BME680_SENSOR_NAME, "humidity", &s->humidity);
+		s->temp_from_scd41 = 0;
 		return;
 	}
 
@@ -135,8 +128,8 @@ static void sign_ed25519(void *ctx, const uint8_t *msg, size_t len, uint8_t sig[
 static void log_envelope(size_t envelope_len, size_t message_len, uint64_t timestamp_ms, const uint8_t sensor_id[32]) {
 	char line[128];
 	snprintf(line, sizeof(line),
-		 "envelope_len=%u message_len=%u timestamp_ms=%" PRIu64 " node_id=%u sensor_id=%02x%02x%02x%02x...",
-		 (unsigned)envelope_len, (unsigned)message_len, timestamp_ms, cfg::node_id, sensor_id[0], sensor_id[1],
+		 "envelope_len=%u message_len=%u timestamp_ms=%" PRIu64 " sensor_id=%02x%02x%02x%02x...",
+		 (unsigned)envelope_len, (unsigned)message_len, timestamp_ms, sensor_id[0], sensor_id[1],
 		 sensor_id[2], sensor_id[3]);
 	debug_outln_info(F("[PROTO] "), String(line));
 }
@@ -156,7 +149,6 @@ static ProtoBuildStatus prepare_sample(JsonDocument &data, struct ProtoSample *s
 	}
 	fill_sample(data, sample);
 	sample->timestamp_ms = (uint64_t)now * 1000ULL;
-	sample->node_id = cfg::node_id;
 	return PROTO_BUILD_OK;
 }
 

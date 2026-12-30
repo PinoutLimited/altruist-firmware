@@ -66,6 +66,7 @@
 
 // ESP32 system includes for reset reason
 #include <esp_system.h>
+#include <esp_task_wdt.h>
 #include <Preferences.h>
 #if defined(ESP32)
 // Run some lwIP operations on the TCPIP thread (ESP32-C6 asserts otherwise).
@@ -317,6 +318,7 @@ static void logBootStatus() {
 	system_metrics.last_section_id = last_section;
 	copyMetricText(system_metrics.last_section, sizeof(system_metrics.last_section), last_section_name);
 
+#if defined(ALTRUIST_BUILD_DEBUG)
 	Serial.print(F("[BOOT] reset_reason="));
 	Serial.print(system_metrics.reset_reason);
 	Serial.print(F(" reset_code="));
@@ -335,6 +337,7 @@ static void logBootStatus() {
 	Serial.print(system_metrics.last_section);
 	Serial.print(F(" heap="));
 	Serial.println(ESP.getFreeHeap());
+#endif
 #if !defined(USE_SD_CARD) || !defined(ALTRUIST_INSIGHT)
 	clearCrashContext();
 #endif
@@ -353,6 +356,7 @@ static void datalogSendWatchdogEnd() {
 }
 
 static void watchdogReboot(const __FlashStringHelper* reason, uint8_t crash_section) {
+	logSupportEvent(DEBUG_ERROR, F("system"), F("watchdog_restart"), crash_section);
 	debug_outln_error(reason);
 	// Freeze the section breadcrumb so other tasks can't overwrite it back to Idle
 	// while we are about to reboot (Insight has multiple tasks that may still run briefly).
@@ -394,16 +398,30 @@ static void checkSystemWatchdogs() {
 	}
 }
 
-/** Runs above sensor/LED tasks so watchdog fires even when other workers block. */
+/** Runs above sensor/LED tasks so watchdog fires even when other workers block.
+ *  Arduino starts the hardware task watchdog at 5 s. Insight e-paper, Urban HTTP
+ *  and flash writes can exceed that, so the window is raised to 60 s before
+ *  WatchdogWorker subscribes. A stalled software watchdog still resets the chip. */
 void watchdogWorker(void *pvParameters) {
 	(void)pvParameters;
+	const esp_task_wdt_config_t twdt = {
+		.timeout_ms = 60000,
+		.idle_core_mask = 0,
+		.trigger_panic = true,
+	};
+	const bool hw_timeout_ok = esp_task_wdt_reconfigure(&twdt) == ESP_OK;
+	if (!hw_timeout_ok) debug_outln_error(F("[Watchdog] task watchdog timeout reconfigure failed"));
+	const bool hw_watched = hw_timeout_ok && esp_task_wdt_add(NULL) == ESP_OK;
+	if (hw_timeout_ok && !hw_watched) debug_outln_error(F("[Watchdog] task watchdog subscribe failed"));
 	for (;;) {
 		vTaskDelay(500 / portTICK_PERIOD_MS);
 		checkSystemWatchdogs();
+		if (hw_watched) esp_task_wdt_reset();
 	}
 }
 
 #if defined(USE_SD_CARD) && defined(ALTRUIST_INSIGHT)
+#if defined(ALTRUIST_BUILD_DEBUG)
 // Write a boot diagnostic file to SD card with crash context from NVS
 void writeBootFile() {
 	if (!deviceStatus.sd_card_connected) return;
@@ -476,6 +494,8 @@ void writeBootFile() {
 	}
 }
 
+#endif
+
 #if defined(ALTRUIST_BUILD_DEBUG)
 // Background worker that continuously drains Debug logs to SD card so we
 // can inspect them later even without a serial connection.
@@ -496,7 +516,7 @@ static void exceptionsLogWorker(void *pvParameters) {
 			continue;
 		}
 
-		// Drain the in-memory debug queue into a small buffer, then append to SD.
+		// Drain the in-memory debug tail into a small buffer, then append to SD.
 		for (int i = 0; i < 20; i++) { // cap work per cycle
 			String line = Debug.popLines();
 			if (line.length() == 0) break;
@@ -582,6 +602,10 @@ Robonomics robonomics;
 const int maxSensors = 10;
 Sensor* activeSensors[maxSensors];
 int activeSensorsCount = 0;
+#if defined(ALTRUIST_BUILD_DEBUG)
+Sensor* diagnosticSensors[maxSensors];
+int diagnosticSensorsCount = 0;
+#endif
 
 static void powerOnTestSensors() {
 
@@ -595,16 +619,31 @@ static void powerOnTestSensors() {
 		}
 #endif
 		Sensor* new_sensor = createSensor(supported_sensor_names[i], cfg::sending_intervall_ms);
-		if (new_sensor->begin()) {
+        new_sensor->debugPrepare();
+        const bool initialized = new_sensor->begin();
+        new_sensor->debugPrepare();  // BMx280 may resolve to BMP280 during begin.
+#if defined(ALTRUIST_BUILD_DEBUG)
+        if (!initialized && new_sensor->debugSupported()) diagnosticSensors[diagnosticSensorsCount++] = new_sensor;
+#endif
+        if (initialized) {
 			activeSensors[activeSensorsCount] = new_sensor;
 			activeSensorsCount++;
 			deviceStatus.sensor_names.push_back(new_sensor->sensor_name);
+			logSupportEvent(DEBUG_MIN_INFO, supported_sensor_names[i], F("ready"));
 			debug_outln_info(F("Sensor was added: "), supported_sensor_names[i]);
 		} else {
+			logSupportEvent(DEBUG_MIN_INFO, supported_sensor_names[i], F("unavailable"));
 			debug_outln_info(F("Sensor was not added: "), supported_sensor_names[i]);
 		}
 	}
 
+#if defined(ALTRUIST_BUILD_DEBUG)
+    bool activeSds = false;
+    for (int i = 0; i < activeSensorsCount; ++i)
+        if (strcmp(activeSensors[i]->sensor_name, SDS_SENSOR_NAME) == 0) activeSds = true;
+    for (int i = 0; i < activeSensorsCount; ++i) activeSensors[i]->debugSetSdsAvailable(activeSds);
+    for (int i = 0; i < diagnosticSensorsCount; ++i) diagnosticSensors[i]->debugSetSdsAvailable(activeSds);
+#endif
 }
 
 const int APIsCount = 3;
@@ -692,18 +731,20 @@ static void setupNetworkTime() {
 }
 
 static bool networkTimeValid() {
+	// getLocalTime(..., 0) skips its first poll if millis() advances between reads.
+	const time_t now = time(nullptr);
 	struct tm timeinfo;
-	return getLocalTime(&timeinfo, 0);
+	return localtime_r(&now, &timeinfo) && timeinfo.tm_year > (2016 - 1900);
 }
 
-/** Start/retry SNTP once STA has an address. Boot used to call this only if Wi-Fi
- *  was already up in setup(); after a power cut the router may still be down then,*/
+/** Start SNTP on the first usable STA link, including after a warm reset. */
 static void maybeEnsureNetworkTime(bool force) {
 	static unsigned long last_sntp_ensure_ms = 0;
 	if (!wifiStaLinkReady()) {
 		return;
 	}
-	if (networkTimeValid()) {
+	// A retained RTC can have a plausible year while several seconds behind UTC.
+	if (last_sntp_ensure_ms != 0 && networkTimeValid()) {
 		return;
 	}
 	const unsigned long min_gap_ms = force ? 2000UL : 30000UL;
@@ -728,23 +769,11 @@ static void extractAnalyticsRollupValuesFromSensors(const DynamicJsonDocument &d
 	auto validNoise = [](float v) { return v >= 0.0f && v <= 120.0f; };
 	auto validPressureMmHg = [](float v) { return v >= 500.0f && v <= 1000.0f; };
 
-	const bool use_bme680_for_temp_hum = true;  // Insight: temperature and humidity come only from BME680 (SCD41 runs hotter inside the case)
-
 	if (data.containsKey("SCD4x")) {
 		JsonObjectConst scd = data["SCD4x"].as<JsonObjectConst>();
 		if (scd.containsKey("co2")) {
 			const float v = scd["co2"]["value"].as<float>();
 			if (validCO2(v)) { values.co2.current = v; values.co2.has_current = true; }
-		}
-		if (!use_bme680_for_temp_hum) {
-			if (scd.containsKey("temperature")) {
-				const float v = scd["temperature"]["value"].as<float>();
-				if (validTemp(v)) { values.temp_indoor.current = v; values.temp_indoor.has_current = true; }
-			}
-			if (scd.containsKey("humidity")) {
-				const float v = scd["humidity"]["value"].as<float>();
-				if (validHumidity(v)) { values.hum_indoor.current = v; values.hum_indoor.has_current = true; }
-			}
 		}
 	}
 
@@ -754,19 +783,44 @@ static void extractAnalyticsRollupValuesFromSensors(const DynamicJsonDocument &d
 			const int v = bme_voc["voc_spikes_today"]["value"].as<int>();
 			values.voc_spikes_today = (int16_t)(v < 0 ? 0 : v);
 		}
+		int voc_lv = 0;
+		bool voc_lv_ok = false;
+		if (bme_voc.containsKey("voc_level")) {
+			voc_lv = bme_voc["voc_level"]["value"].as<int>();
+			voc_lv_ok = true;
+		}
+		if (voc_lv_ok && voc_lv < 0) {
+			// Heater warmup: do not store 0 as a real hour sample.
+		} else if (bme_voc.containsKey("voc_ppb")) {
+			const int ppb = bme_voc["voc_ppb"]["value"].as<int>();
+			if (ppb >= 0 && ppb <= 10000) {
+				values.voc_index.current = (float)ppb;
+				values.voc_index.has_current = true;
+			}
+			if (bme_voc.containsKey("voc_ppb_raw")) {
+				const int raw = bme_voc["voc_ppb_raw"]["value"].as<int>();
+				if (raw >= 0 && raw <= 10000) {
+					values.voc_ppb_raw = (float)raw;
+				}
+			}
+		} else if (bme_voc.containsKey("voc_index")) {
+			const int index = bme_voc["voc_index"]["value"].as<int>();
+			if (index >= 0 && index <= 100) {
+				values.voc_index.current = (float)index;
+				values.voc_index.has_current = true;
+			}
+		}
 	}
 
 	if (data.containsKey("BME680")) {
 		JsonObjectConst bme = data["BME680"].as<JsonObjectConst>();
-		if (use_bme680_for_temp_hum) {
-			if (bme.containsKey("temperature")) {
-				const float v = bme["temperature"]["value"].as<float>();
-				if (validTemp(v)) { values.temp_indoor.current = v; values.temp_indoor.has_current = true; }
-			}
-			if (bme.containsKey("humidity")) {
-				const float v = bme["humidity"]["value"].as<float>();
-				if (validHumidity(v)) { values.hum_indoor.current = v; values.hum_indoor.has_current = true; }
-			}
+		if (bme.containsKey("temperature")) {
+			const float v = bme["temperature"]["value"].as<float>();
+			if (validTemp(v)) { values.temp_indoor.current = v; values.temp_indoor.has_current = true; }
+		}
+		if (bme.containsKey("humidity")) {
+			const float v = bme["humidity"]["value"].as<float>();
+			if (validHumidity(v)) { values.hum_indoor.current = v; values.hum_indoor.has_current = true; }
 		}
 		if (bme.containsKey("pressure")) {
 			const float v = bme["pressure"]["value"].as<float>() * 0.0075f;
@@ -935,8 +989,14 @@ bool fetchSensors() {
 				}
 #endif
 			}
+#if defined(ALTRUIST_BUILD_DEBUG)
+            activeSensors[i]->debugSnapshotIfDue();
+#endif
 		}
-	return any_sensor_json_updated;
+#if defined(ALTRUIST_BUILD_DEBUG)
+    for (int i = 0; i < diagnosticSensorsCount; ++i) diagnosticSensors[i]->debugSnapshotIfDue();
+#endif
+    return any_sensor_json_updated;
 }
 
 void sensorAndAPIWorker(void *pvParameters) {
@@ -1025,9 +1085,11 @@ void sensorAndAPIWorker(void *pvParameters) {
 		{
 			const bool sta_connected_now = wifiStaLinkReady();
 			if (sta_connected_now && !prev_sta_connected) {
+				logSupportEvent(DEBUG_MIN_INFO, F("wifi"), F("connected"));
 				refresh_web_and_mdns();
 				maybeEnsureNetworkTime(true);
 			} else if (!sta_connected_now && prev_sta_connected) {
+				logSupportEvent(DEBUG_ERROR, F("wifi"), F("disconnected"));
 #if !defined(ALTRUIST_URBAN_C3_NO_MDNS)
 				MDNS.end();
 #endif
@@ -1061,6 +1123,9 @@ void sensorAndAPIWorker(void *pvParameters) {
 		markCrashSection(CRASH_SECTION_IDLE);
 
 		for (int i = 0; i < ActiveAPIsCount; i++) {
+			if (!activeAPIs[i]->isSendingEnabled()) {
+				continue;
+			}
 			if (activeAPIs[i]->isTimeToSend()) {
 			#if defined(ALTRUIST_BUILD_DEBUG)
 			#if defined(ALTRUIST_INSIGHT)
@@ -1196,7 +1261,6 @@ void sensorAndAPIWorker(void *pvParameters) {
 
 void ledsWorker(void *pvParameters) {
 	for (;;) {
-		vTaskDelay(10 / portTICK_PERIOD_MS);
 		markCrashSection(CRASH_SECTION_LED_UPDATE);
 #ifdef ALTRUIST_URBAN_HW_UI
 		const bool urban_has_saved_wifi = wifiHasSavedStationCredentials();
@@ -1251,9 +1315,19 @@ void ledsWorker(void *pvParameters) {
 		leds_controller_urban.process();
 #endif
 #ifdef ALTRUIST_INSIGHT
-		leds_controller_insight.process();
+		// Hold the same mutex as the panel so NeoPixel bit-bang cannot stall
+		// a full refresh while the screen is inverted.
+		if (displayManager.tryLockForLedUpdate()) {
+			leds_controller_insight.process();
+			displayManager.unlockForLedUpdate();
+		}
 #endif
 		markCrashSection(CRASH_SECTION_IDLE);
+#ifdef ALTRUIST_INSIGHT
+		vTaskDelay((leds_controller_insight.wantsHighRateLedTicks() ? 100 : 200) / portTICK_PERIOD_MS);
+#else
+		vTaskDelay(10 / portTICK_PERIOD_MS);
+#endif
 	}
 }
 
@@ -1308,7 +1382,7 @@ void buttonsWorker(void *pvParameters) {
 					reset_press_start_ms = millis();
 				} else if (!pressed_now && reset_pressed) {
 					if (reset_armed) {
-						debug_outln_info(F("[RESET] Confirmed by release, wiping WiFi + Web UI creds and restarting into Wi-Fi portal"));
+						debug_outln_info(F("[RESET] Confirmed by release, wiping WiFi + Web UI + hotspot password and restarting into Wi-Fi portal"));
 						leds_controller_urban.setMode(LedMode::RESETTING);
 						leds_controller_urban.process();
 						removeWiFiCredentials();
@@ -1358,7 +1432,7 @@ void buttonsWorker(void *pvParameters) {
 }
 #endif // ALTRUIST_INSIGHT || ALTRUIST_URBAN_HW_UI
 
-#if defined(ALTRUIST_BUILD_DEBUG) || defined(ALTRUIST_HEALTH_TELEMETRY)
+// This worker also saves crash context used by recovery/status in release.
 void metricsWorker(void *pvParameters) {
 	// Wait a bit for system to stabilize
 	vTaskDelay(2000 / portTICK_PERIOD_MS);
@@ -1367,7 +1441,7 @@ void metricsWorker(void *pvParameters) {
 
 	unsigned long last_crash_save_ms = millis();
 	const unsigned long CRASH_SAVE_INTERVAL_MS = 30UL * 1000UL; // save every 30s
-#if defined(ALTRUIST_HEALTH_TELEMETRY)
+#if defined(ALTRUIST_BUILD_DEBUG) && defined(ALTRUIST_HEALTH_TELEMETRY)
 	unsigned long last_health_log_ms = millis();
 	const unsigned long HEALTH_LOG_INTERVAL_MS = 60UL * 1000UL;
 #endif
@@ -1377,7 +1451,7 @@ void metricsWorker(void *pvParameters) {
 
 		updateMetrics();
 
-#if defined(ALTRUIST_HEALTH_TELEMETRY)
+#if defined(ALTRUIST_BUILD_DEBUG) && defined(ALTRUIST_HEALTH_TELEMETRY)
 		if (msSince(last_health_log_ms) >= HEALTH_LOG_INTERVAL_MS) {
 			last_health_log_ms = millis();
 			logMetrics();
@@ -1418,7 +1492,6 @@ void metricsWorker(void *pvParameters) {
 		}
 	}
 }
-#endif
 
 
 void setup(void) {
@@ -1427,6 +1500,10 @@ void setup(void) {
 #endif
 	delay(300);
 	Serial.begin(115200);
+#if !defined(ALTRUIST_BUILD_DEBUG)
+	Serial.setDebugOutput(false);
+	debugRedirectConsoleToUsb();
+#endif
 	delay(500);
 	#if defined(ALTRUIST_BUILD_DEBUG)
 	#if defined(ALTRUIST_INSIGHT)
@@ -1462,6 +1539,7 @@ void setup(void) {
 #endif
 #ifdef ALTRUIST_INSIGHT
 	leds_controller_insight.init();
+	leds_controller_insight.setLoadingLights(true);
 #endif
 	bool reset_needed = false;
 #ifdef ALTRUIST_URBAN_HW_UI
@@ -1529,8 +1607,8 @@ void setup(void) {
 	#elif defined(ALTRUIST_URBAN)
 	Serial.print(F("[URBAN][Setup] Initializing metrics system...\r\n"));
 	#endif
-	#endif
 	Serial.flush();
+	#endif
 	delay(10);
 	initMetrics();
 	logBootStatus();
@@ -1542,8 +1620,8 @@ void setup(void) {
 	#endif
 	Serial.print(system_metrics.boot_counter);
 	Serial.println();
-	#endif
 	Serial.flush();
+	#endif
 	delay(10);
 	
 	// Initialize ESP32-C6 temperature sensor
@@ -1563,24 +1641,21 @@ void setup(void) {
 	#elif defined(ALTRUIST_INSIGHT)
 	Serial.print(F("[INSIGHT][Setup] ESP temperature sensor initialized\r\n"));
 	#endif
-	#endif
 	Serial.flush();
+	#endif
 	delay(10);
 
 	debug_outln_info(F("Altruist: " SOFTWARE_VERSION_STR "/"), String(CURRENT_LANG));
-	Serial.printf(
-		"[BUILD] version=%s channel=%s commit=%s model=%s target=%s language=%s profile=%s\r\n",
-		SOFTWARE_VERSION_STR,
-		ALTRUIST_BUILD_CHANNEL,
-		ALTRUIST_BUILD_COMMIT,
-		ALTRUIST_BUILD_MODEL,
-		ALTRUIST_BUILD_TARGET,
-		ALTRUIST_BUILD_LANGUAGE,
-		ALTRUIST_BUILD_PROFILE
-	);
+#if defined(ALTRUIST_BUILD_DEBUG)
+	Serial.println(F(ALTRUIST_BUILD_LINE));
+#endif
 
 	init_config();
+#if !defined(ALTRUIST_BUILD_DEBUG)
+	logSupportStatus(DEBUG_MIN_INFO);
+#endif
 	setupLoRaUart();
+#if defined(ALTRUIST_BUILD_DEBUG)
 #if defined(CORE_DEBUG_LEVEL)
 	constexpr unsigned int core_log_level = CORE_DEBUG_LEVEL;
 #else
@@ -1593,6 +1668,7 @@ void setup(void) {
 		static_cast<unsigned int>(ALTRUIST_FORCE_LOG_LEVEL),
 		core_log_level
 	);
+#endif
 	repairInconsistentRwsRegistrationState();
 #ifdef ALTRUIST_URBAN_HW_UI
 	leds_controller_urban.setMode(wifiHasSavedStationCredentials() ? LedMode::GREEN : LedMode::PROVISIONING);
@@ -1650,22 +1726,25 @@ void setup(void) {
 		const bool sta_ok = connectWifi(webserver);
 #endif
 		if (!sta_ok) {
+			// Saved SSID failed: open the device hotspot so the password can be
+			// fixed. Portal still retries the saved network in AP+STA (#221);
+			// if the home AP comes back, it leaves without a 15 min reboot wait.
 #ifdef ALTRUIST_INSIGHT
-			// Insight: wrong password / unreachable SSID must not leave the device "running" without
-			// a working STA — same as first-time setup, block in the captive portal until WiFi works
-			// (portal flow ends with sensor_restart() once association succeeds).
 			debug_outln_info(F("[WiFi] Insight: STA did not connect with saved credentials; starting config portal."));
-			wifiConfig(webserver);
 #elif defined(ALTRUIST_URBAN_C3_LITE)
 			debug_outln_info(F("[WiFi] C3 Urban: STA did not connect with saved credentials; starting config portal."));
-			wifiConfig(webserver);
 #else
-			debug_outln_info(F("[WiFi] Saved credentials but STA did not connect; skipping config AP (runtime reconnect)."));
+			debug_outln_info(F("[WiFi] Urban: STA did not connect with saved credentials; starting config portal."));
+#ifdef ALTRUIST_URBAN_HW_UI
+			leds_controller_urban.setMode(LedMode::PROVISIONING);
+			leds_controller_urban.process();
 #endif
+#endif
+			wifiConfig(webserver);
 		}
 	}
 
-	// TZ conversion does not need Wi‑Fi; apply even if SNTP is skipped because RTC already has UTC.
+	// Local time conversion is available before Wi-Fi and SNTP.
 	applyConfiguredTimezone();
 	debug_outln_info(F("Timezone: "), cfgPosixTimezone());
 	// Configure SNTP only after TCP/IP + WiFi are up (C6 asserts if configTzTime runs earlier).
@@ -1709,6 +1788,7 @@ void setup(void) {
 #if defined(USE_SD_CARD)
 	deviceStatus.sd_card_connected = sdCardLogger.begin();
 	if (deviceStatus.sd_card_connected) {
+		logSupportEvent(DEBUG_MIN_INFO, F("sd"), F("ready"));
 		debug_outln_info(F("[SDCardLogger] SD card connected"));
 	} else {
 		debug_outln_error(F("[SDCardLogger] SD card NOT connected"));
@@ -1717,7 +1797,15 @@ void setup(void) {
 
 #if defined(USE_SD_CARD) && defined(ALTRUIST_INSIGHT)
 	// Write boot diagnostic file immediately after SD init - captures RTC crash context
+#if defined(ALTRUIST_BUILD_DEBUG)
 	writeBootFile();
+#else
+	// writeBootFile consumed this context after a successful SD mount.
+	// Preserve that lifecycle without producing a diagnostic file in release.
+	if (deviceStatus.sd_card_connected) {
+		clearCrashContext();
+	}
+#endif
 
 	// SD retention cleanup worker (production + dev):
 	// keeps exceptions and sensor CSV history bounded.
@@ -1755,8 +1843,8 @@ void setup(void) {
 	// would otherwise miss the 100 ms timeout and stay dark until scheduleNextLedRefresh.
 	if (wifiHasSavedStationCredentials()) {
 		displayManager.setScreen(ScreenPage::MAIN);
-		leds_controller_insight.process();
 		displayManager.process(btn_press);
+		leds_controller_insight.process();
 		leds_controller_insight.scheduleNextLedRefresh(4000);
 	}
 #endif
@@ -1788,15 +1876,22 @@ void setup(void) {
 	xTaskCreatePinnedToCore(
 		ledsWorker,  // task function
 		"LedsWorker",   // name
+#ifdef ALTRUIST_INSIGHT
+		4096,
+#else
 		2048,                // stack size
+#endif
 		NULL,                // parameters
+#ifdef ALTRUIST_INSIGHT
+		1,                   // same as loop: do not starve e-paper while animating
+#else
 		2,                   // priority (>=1 to not be preempted too much)
+#endif
 		NULL,                // task handle (optional)
 		0                    // core 0 (ESP32-C3/C6 is single-core anyway)
 	);
 	
-	// Keep health telemetry independent from heavyweight debug diagnostics.
-	#if defined(ALTRUIST_BUILD_DEBUG) || defined(ALTRUIST_HEALTH_TELEMETRY)
+	// This worker also saves crash context used by recovery/status in release.
 	#if defined(ALTRUIST_BUILD_DEBUG)
 	#if defined(ALTRUIST_INSIGHT)
 	Serial.print(F("[INSIGHT][Setup] Creating metrics worker task...\r\n"));
@@ -1817,9 +1912,11 @@ void setup(void) {
 		0                    // core 0
 	);
 	if (metricsTaskResult != pdPASS) {
+#if defined(ALTRUIST_BUILD_DEBUG)
 		Serial.print(F("[HEALTH][ERROR] Failed to create metrics worker: "));
 		Serial.println(metricsTaskResult);
 		Serial.flush();
+#endif
 	}
 	#if defined(ALTRUIST_BUILD_DEBUG)
 	else {
@@ -1833,9 +1930,12 @@ void setup(void) {
 	}
 	#endif
 	delay(10);
-	#endif
 	
 	markMainLoopAlive();
+	logSupportEvent(DEBUG_MIN_INFO, F("system"), F("ready"));
+#if !defined(ALTRUIST_BUILD_DEBUG)
+	logSupportStatus(DEBUG_MIN_INFO);
+#endif
 	debug_outln_info(F("Setup finished"));
 	
 	// button_controller.init();

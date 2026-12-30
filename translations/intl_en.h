@@ -84,8 +84,8 @@ const char INTL_CONFIGURATION[] PROGMEM = "Configuration";
 #define INTL_DELETE_CONFIG_ALL "All settings"
 #define INTL_DELETE_CONFIG_WIFI "Wi-Fi only"
 #define INTL_DELETE_CONFIG_ALL_DESC "Everything stored on the device"
-#define INTL_DELETE_CONFIG_WIFI_DESC "Only forget the saved Wi-Fi network"
-#define INTL_WIFI_CREDENTIALS_DELETED "Wi-Fi credentials were deleted. You can close this page."
+#define INTL_DELETE_CONFIG_WIFI_DESC "Forget the saved Wi-Fi network, the Web UI password, and the device hotspot password (back to factory). Robonomics identity stays. Setup will ask for passwords again."
+#define INTL_WIFI_CREDENTIALS_DELETED "Wi-Fi, Web UI password, and hotspot password were reset. You can close this page."
 #define INTL_CONFIG_TAB_INTEGRATIONS "Data export"
 #define INTL_CONFIG_PANEL1_INTRO "Wi-Fi, Robonomics, location, and what data is published to the public map."
 #define INTL_CONFIG_PANEL2_INTRO "Security, firmware updates, and options for advanced users."
@@ -164,13 +164,33 @@ const char INTL_INSIGHT_STANDALONE[] PROGMEM = "Insight standalone";
 #define INTL_GUEST_CONNECTED "Connected"
 #define INTL_GUEST_CONNECTING "Connecting to Wi‑Fi…"
 #define INTL_GUEST_CONNECTING_HINT "This usually takes a few seconds. Keep this page open."
+#define INTL_GUEST_CONNECTING_STALL_HINT "If this screen stays, reconnect to the device hotspot and open setup again."
 #define INTL_GUEST_CONNECT_FAILED "Connection failed"
 #define INTL_GUEST_CONNECT_FAILED_HINT "Check the network name and password, then try again."
 #define INTL_GUEST_CONNECT_FAILED_INSIGHT "Check the network name and password, then try again from the setup page."
 #define INTL_GUEST_WIFI_STEP_TITLE "Wi-Fi connected"
-#define INTL_GUEST_SETUP_STEP_1_LABEL "Step 1 of 2"
-#define INTL_GUEST_SETUP_STEP_2_LABEL "Step 2 of 2"
+#define INTL_GUEST_SETUP_STEP_1_LABEL "Step 1 of 3"
+#define INTL_GUEST_SETUP_STEP_2_LABEL "Step 2 of 3"
+#define INTL_GUEST_SETUP_STEP_3_LABEL "Step 3 of 3"
 #define INTL_GUEST_SETUP_STEP_1_TITLE "Connect to Wi-Fi"
+#define INTL_GUEST_SETUP_PASSWORDS_TITLE "Device passwords"
+#define INTL_GUEST_SETUP_PASSWORDS_INTRO "Set both passwords before setup finishes. They can be the same."
+#define INTL_GUEST_SHOW_PASSWORDS "Show passwords"
+#define INTL_GUEST_SHOW_PASSWORD "Show password"
+#define INTL_GUEST_HIDE_PASSWORD "Hide password"
+#define INTL_GUEST_FS_PWD_LABEL "Device hotspot password"
+#define INTL_GUEST_FS_PWD_HINT "This is the password for the device’s own Wi-Fi access point, not your home Wi-Fi. It is used whenever the configuration hotspot opens again."
+#define INTL_GUEST_WWW_PWD_LABEL "Web UI password"
+#define INTL_GUEST_WWW_PWD_HINT "Required to export the owner key, download or restore a backup with secrets, and install a device key. Ordinary hub pages stay open."
+#define INTL_GUEST_SETUP_PASSWORD_ERROR "Both passwords must be at least 8 characters. The hotspot password cannot be the factory default."
+#define INTL_FS_PWD_HINT "Password for the device configuration hotspot, not home Wi-Fi."
+#define INTL_WWW_PASSWORD_HINT "Needed for owner key and backup even if page login is off. Default user name is admin."
+#define INTL_WWW_PASSWORD_SET_HINT "Password is set (dots). Leave blank to keep it. Needed for backup even if page login is off. User name is admin unless you changed it."
+#define INTL_DEVICE_BACKUP_BAD_PASSWORD "Wrong Web UI password."
+#define INTL_DEVICE_BACKUP_NEED_UNLOCK "Enter the Web UI password to download or restore."
+#define INTL_DEVICE_BACKUP_AUTH_HINT "Enter the Web UI password here (user admin unless you changed it). Same password for download and restore."
+#define INTL_DEVICE_BACKUP_NEED_PASSWORD "A Web UI password is not set yet, so backup and restore are locked."
+#define INTL_DEVICE_BACKUP_NEED_PASSWORD_LINK "Set it in Authentication"
 #define INTL_GUEST_INSIGHT_FINISH_HINT "Press Continue to finish setup and restart the device."
 #define INTL_GUEST_INSIGHT_AUTO_FINISH_HINT "If you don't press Continue, setup will finish alone (standalone) in"
 #define INTL_GUEST_INSIGHT_AUTO_FINISH_SUFFIX "seconds (standalone mode)."
@@ -204,8 +224,6 @@ const char INTL_NEO6M[] PROGMEM = "GPS (NEO 6M)";
 #define INTL_RWS_OWNER INTL_RWS_OWNER
 const char INTL_RWS_OWNER[] PROGMEM = "RWS Owner Address (legacy)";
 #define INTL_RWS_OWNER_HINT "Legacy RWS subscription for datalog and encryption. Not the device key and not the master seed (//0, //1)."
-#define INTL_NODE_ID INTL_NODE_ID
-const char INTL_NODE_ID[] PROGMEM = "CPS node ID (0 = not set)";
 const char INTL_GROUP_MENU[] PROGMEM = "Device group (RWS)";
 const char INTL_GROUP_INTRO[] PROGMEM = "Choose how this device participates in Robonomics Web Services (owner and on-chain device list).";
 const char INTL_GROUP_MODE_TITLE[] PROGMEM = "Operating mode";
@@ -297,11 +315,17 @@ const char INTL_SCREEN_SAVE_CONFIG_FAILED[] PROGMEM = "Could not write configura
 #define INTL_DESK_TITLE_CLIMATE_URBAN "CLIMATE URBAN"
 #define INTL_DESK_TITLE_CLIMATE_INSIGHT "CLIMATE INSIGHT"
 #define INTL_DESK_TITLE_CO2 "CO2"
+#define INTL_DESK_TITLE_VOC "VOC"
 #define INTL_DESK_TITLE_NOISE "NOISE"
 #define INTL_DESK_TITLE_PRESSURE "PRESSURE"
 #define INTL_DESK_FOOTER_AIR "AIR"
 #define INTL_DESK_FOOTER_CLIMATE "CLIMATE"
 #define INTL_DESK_FOOTER_CO2 "CO2"
+#define INTL_DESK_FOOTER_VOC "VOC"
+#define INTL_DESK_VOC_UNIT "ppb"
+#define INTL_DESK_VOC_NOTE "Relative, not lab TVOC"
+#define INTL_DESK_VOC_BETA "BETA"
+#define INTL_DESK_VOC_WARMUP "Warm up"
 #define INTL_DESK_FOOTER_NOISE "NOISE"
 #define INTL_DESK_FOOTER_PRESSURE "PRESSURE"
 #define INTL_DESK_BAND_GOOD "Good"
@@ -331,6 +355,8 @@ const char INTL_SCREEN_SAVE_CONFIG_FAILED[] PROGMEM = "Could not write configura
 #define INTL_DESK_GRAPH_LOUD "Noisiest at %02u:00"
 #define INTL_DESK_GRAPH_HUM_LOW "Humidity low"
 #define INTL_DESK_GRAPH_HUM_HIGH "Humidity high"
+#define INTL_DESK_GRAPH_VOC_CALM "Mostly typical"
+#define INTL_DESK_GRAPH_VOC_HIGH "Stayed high this window"
 const char INTL_ROBONOMICS_PUBLIC_NODE[] PROGMEM = "Robonomics Public Node";
 const char INTL_ROBONOMICS_CONNECTIVITY_HOST[] PROGMEM = "Robonomics Map Host (connectivity)";
 const char INTL_ROBONOMICS_CONNECTIVITY_HOSTS[] PROGMEM = "Robonomics Map Hosts pool (one per line)";
@@ -343,7 +369,7 @@ const char INTL_ROBONOMICS_CONNECTIVITY_CUSTOM_LABEL[] PROGMEM = "Custom host";
 const char INTL_MAP_SEND_CSV[] PROGMEM = "Send JSON/CSV to Map (current connectivity)";
 const char INTL_MAP_SEND_PROTO[] PROGMEM = "Send protobuf (new protocol)";
 const char INTL_MAP_PROTO_HOST[] PROGMEM = "Protobuf URL (empty = firmware default)";
-const char INTL_MAP_DUAL_HINT[] PROGMEM = "Both can be on at once. Protobuf goes first; JSON is backup if protobuf fails. Datalog is not duplicated.";
+const char INTL_MAP_DUAL_HINT[] PROGMEM = "Both can be on at once. Protobuf goes first; JSON is backup if protobuf fails. Uncheck both to stop sending to the map. Datalog is not duplicated.";
 const char INTL_LORA_UART_ENABLED[] PROGMEM = "Send to Meshtastic (LoRa UART)";
 const char INTL_LORA_UART_INTERVAL[] PROGMEM = "LoRa sending interval (sec)";
 const char INTL_LORA_DEST_NODE[] PROGMEM = "Meshtastic destination (!xxxxxxxx)";
@@ -441,6 +467,13 @@ const char INTL_DEBUG_LEVEL[] PROGMEM = "Debug&nbsp;level";
 const char INTL_MEASUREMENT_INTERVAL[] PROGMEM = "Sending data interval (sec)";
 const char INTL_LEDS_BRIGHTNESS[] PROGMEM = "LED brightness (%)";
 const char INTL_LEDS_ON[] PROGMEM = "Turn LEDs on";
+#define INTL_LEDS_MODE_GROUP "LED mode"
+#define INTL_LEDS_MODE_OFF "Off"
+#define INTL_LEDS_MODE_OFF_HINT "The strip stays dark."
+#define INTL_LEDS_MODE_ALWAYS "Always on"
+#define INTL_LEDS_MODE_ALWAYS_HINT "Rainbow segments for all sensors. Night schedule still applies."
+#define INTL_LEDS_MODE_ALERTS "Alerts"
+#define INTL_LEDS_MODE_ALERTS_HINT "Lights only when air or CO2 is high, amber to red. CO2 pulses; Urban PM is a steady glow. Both: the whole bar takes turns, 30 s each. Stays on at night."
 const char INTL_LEDS_OFF_HOUR[] PROGMEM = "Turn off at (local hour)";
 const char INTL_LEDS_ON_HOUR[] PROGMEM = "Turn back on at (local hour)";
 const char INTL_LEDS_SCHEDULE_HINT[] PROGMEM = "Whole hours, local device time (0 = midnight, 23 = 11 PM). LEDs dim for about 2 hours before off. Set both to the same hour to keep LEDs on overnight.";
@@ -535,6 +568,16 @@ const char INTL_PRESSURE[] PROGMEM = "air pressure";
 const char INTL_GAS_RESISTANCE[] PROGMEM = "Gas resistance (raw)";
 #define INTL_GAS_BASELINE INTL_GAS_BASELINE
 const char INTL_GAS_BASELINE[] PROGMEM = "Gas baseline";
+#define INTL_GAS_RCLEAN INTL_GAS_RCLEAN
+const char INTL_GAS_RCLEAN[] PROGMEM = "VOC R clean";
+#define INTL_GAS_RTARGET INTL_GAS_RTARGET
+const char INTL_GAS_RTARGET[] PROGMEM = "VOC R target";
+#define INTL_GAS_STATUS INTL_GAS_STATUS
+const char INTL_GAS_STATUS[] PROGMEM = "BME68x status";
+#define INTL_GAS_RANGE INTL_GAS_RANGE
+const char INTL_GAS_RANGE[] PROGMEM = "BME68x gas range";
+#define INTL_GAS_VARIANT INTL_GAS_VARIANT
+const char INTL_GAS_VARIANT[] PROGMEM = "BME68x variant";
 #define INTL_VOC_SPIKES_TODAY INTL_VOC_SPIKES_TODAY
 const char INTL_VOC_SPIKES_TODAY[] PROGMEM = "VOC spikes today";
 #define INTL_VOC_ORGANIC INTL_VOC_ORGANIC
@@ -552,7 +595,11 @@ const char INTL_VOC_INDEX[] PROGMEM = "VOC level";
 #define INTL_VOC_AU INTL_VOC_AU
 const char INTL_VOC_AU[] PROGMEM = "of 100";
 #define INTL_VOC_INDEX_HINT INTL_VOC_INDEX_HINT
-const char INTL_VOC_INDEX_HINT[] PROGMEM = "0 is typical for Altruist Insight, 100 means much more organic gases";
+const char INTL_VOC_INDEX_HINT[] PROGMEM = "1 is clean air, 100 is much more organic gases";
+#define INTL_VOC_PPB INTL_VOC_PPB
+const char INTL_VOC_PPB[] PROGMEM = "VOC";
+#define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
+const char INTL_VOC_PPB_HINT[] PROGMEM = "Beta. Relative to this room's usual air, not lab TVOC. The baseline settles over the first week; we keep improving it in updates.";
 const char INTL_RADIATION[] PROGMEM = "Radiation";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";
@@ -587,6 +634,7 @@ const char INTL_SIGNAL_QUALITY[] PROGMEM = "signal quality";
 #define INTL_TOPBAR_SEND_ISSUE "Send issue"
 #define INTL_TOPBAR_SEND_OK "OK"
 #define INTL_TOPBAR_SEND_ERR "Not send"
+#define INTL_TOPBAR_SEND_OFF "Off"
 #define INTL_TOPBAR_LAST_SEND "Last send"
 #define INTL_TOPBAR_NO_SENDS "No sends yet"
 #define INTL_TOPBAR_MAP "Map"

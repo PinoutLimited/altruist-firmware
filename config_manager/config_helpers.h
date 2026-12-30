@@ -13,6 +13,8 @@
 String getConfigStringValue(const char* key);
 void saveRobonomicsPrivateKey(const char* private_key);
 bool writeConfig();
+/** True when AP password is not the factory default and the Web UI password is set (min 8 chars). */
+bool cfgSetupSecretsReady();
 void readConfig(bool oldconfig = false);
 void init_config();
 unsigned int getConfigUintValue(const char* key);
@@ -30,7 +32,7 @@ String buildSensorsSocialMapUrl(const char* sensor_ss58, const char* map_type = 
 bool cfgApplyAutoRegion();
 /** True when coords_gps parses to a non-zero lat/lon. */
 bool cfgHasValidMapCoords(double* lat_out = nullptr, double* lon_out = nullptr);
-/** True when Settings → pressure unit is hPa (default is mmHg). */
+/** True when Settings → pressure unit is hPa (the default). */
 bool cfgPressureDisplayHpa();
 /** Short unit for Values / e-ink / graphs: `hPa` or `mmHg`. */
 const char *cfgPressureDisplayUnit();
@@ -38,6 +40,10 @@ const char *cfgPressureDisplayUnit();
 float pressurePaToDisplay(float pa);
 /** Convert an internal mmHg value (e-ink / graph CSV) to the configured display unit. */
 float pressureMmHgToDisplay(float mmhg);
+/** True when Settings → Publish to Map has CSV and/or protobuf checked. */
+inline bool cfgMapPublishEnabled() {
+	return cfg::map_send_csv || cfg::map_send_proto;
+}
 /** True when Settings → temperature unit is °F (default is °C). */
 bool cfgTempDisplayFahrenheit();
 /** `°C` or `°F`. */

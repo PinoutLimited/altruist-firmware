@@ -46,6 +46,7 @@ static const uint8_t kDeskOrder[DESK_PAGE_COUNT] = {
 	DESK_PAGE_CLIMATE,
 	DESK_PAGE_CLIMATE_INSIGHT,
 	DESK_PAGE_CO2,
+	DESK_PAGE_VOC,
 	DESK_PAGE_NOISE,
 	DESK_PAGE_PRESSURE,
 };
@@ -56,8 +57,8 @@ uint8_t deskEffectivePagesMask() {
 		mask &= ~((1u << DESK_PAGE_AIR) | (1u << DESK_PAGE_NOISE) | (1u << DESK_PAGE_CLIMATE));
 	}
 	if (mask == 0) {
-		mask = (1u << DESK_PAGE_CO2) | (1u << DESK_PAGE_CLIMATE_INSIGHT) |
-		       (1u << DESK_PAGE_PRESSURE);
+		mask = (1u << DESK_PAGE_CO2) | (1u << DESK_PAGE_VOC) |
+		       (1u << DESK_PAGE_CLIMATE_INSIGHT) | (1u << DESK_PAGE_PRESSURE);
 		if (!cfg::standalone) {
 			mask = DESK_PAGES_ALL;
 		}
@@ -220,7 +221,7 @@ void deskNormalizeConfig() {
 	} else if (cfg::desk_interval_s > DESK_INTERVAL_MAX_S) {
 		cfg::desk_interval_s = DESK_INTERVAL_MAX_S;
 	}
-	if (cfg::desk_pages == DESK_PAGES_ALL_V1) {
+	if (cfg::desk_pages == DESK_PAGES_ALL_V1 || cfg::desk_pages == DESK_PAGES_ALL_V2) {
 		cfg::desk_pages = DESK_PAGES_ALL;
 	}
 	cfg::desk_pages &= DESK_PAGES_ALL;
@@ -294,7 +295,8 @@ static uint16_t deskDigitGap(uint8_t scale) {
 	return 3;
 }
 
-static uint16_t deskGlyphAdvance(const Glyph *g, uint32_t cp, const Font *font, uint8_t scale) {
+static uint16_t deskAdvance(const Glyph *g, uint32_t cp, const Font *font, uint8_t scale,
+                            uint16_t gap) {
 	const uint8_t sc = (uint8_t)deskScaleOf(scale);
 	uint16_t ink;
 	if (cp == 0x20) {
@@ -306,10 +308,15 @@ static uint16_t deskGlyphAdvance(const Glyph *g, uint32_t cp, const Font *font, 
 	} else {
 		ink = font ? (uint16_t)((font->line_height / 2) * sc) : 16;
 	}
-	return (uint16_t)(ink + deskDigitGap(sc));
+	return (uint16_t)(ink + gap);
 }
 
-static uint16_t deskHugeWidth(const char *s, const Font *font, uint8_t scale) {
+static uint16_t deskGlyphAdvance(const Glyph *g, uint32_t cp, const Font *font, uint8_t scale) {
+	const uint8_t sc = (uint8_t)deskScaleOf(scale);
+	return deskAdvance(g, cp, font, sc, deskDigitGap(sc));
+}
+
+static uint16_t deskHugeWidthGap(const char *s, const Font *font, uint8_t scale, uint16_t gap) {
 	uint16_t total = 0;
 	uint16_t last_adv = 0;
 	uint16_t last_ink = 0;
@@ -321,7 +328,7 @@ static uint16_t deskHugeWidth(const char *s, const Font *font, uint8_t scale) {
 			break;
 		}
 		const Glyph *g = deskGlyph(font, cp);
-		last_adv = deskGlyphAdvance(g, cp, font, sc);
+		last_adv = deskAdvance(g, cp, font, sc, gap);
 		if (g && cp != 0x20) {
 			last_ink = (uint16_t)(g->width * sc);
 		} else {
@@ -333,6 +340,15 @@ static uint16_t deskHugeWidth(const char *s, const Font *font, uint8_t scale) {
 		total = (uint16_t)(total - (uint16_t)(last_adv - last_ink));
 	}
 	return total;
+}
+
+static uint16_t deskHugeWidth(const char *s, const Font *font, uint8_t scale) {
+	const uint8_t sc = (uint8_t)deskScaleOf(scale);
+	return deskHugeWidthGap(s, font, sc, deskDigitGap(sc));
+}
+
+static uint16_t deskHugeWidthUnit(const char *s, const Font *font, uint8_t scale) {
+	return deskHugeWidthGap(s, font, scale, 0);
 }
 
 static void deskDrawGlyphScaled(const Glyph *g, uint16_t x, uint16_t y, uint8_t scale) {
@@ -366,7 +382,8 @@ static void deskDrawGlyphScaled(const Glyph *g, uint16_t x, uint16_t y, uint8_t 
 	}
 }
 
-static void deskDrawHugeAt(uint16_t x, uint16_t y, const char *s, const Font *font, uint8_t scale) {
+static void deskDrawHugeAtGap(uint16_t x, uint16_t y, const char *s, const Font *font, uint8_t scale,
+                             uint16_t gap) {
 	while (s && *s) {
 		uint32_t cp = 0;
 		s = deskNextCp(s, &cp);
@@ -374,8 +391,17 @@ static void deskDrawHugeAt(uint16_t x, uint16_t y, const char *s, const Font *fo
 		if (g && cp != 0x20) {
 			deskDrawGlyphScaled(g, x, y, scale);
 		}
-		x = (uint16_t)(x + deskGlyphAdvance(g, cp, font, scale));
+		x = (uint16_t)(x + deskAdvance(g, cp, font, scale, gap));
 	}
+}
+
+static void deskDrawHugeAt(uint16_t x, uint16_t y, const char *s, const Font *font, uint8_t scale) {
+	const uint8_t sc = (uint8_t)deskScaleOf(scale);
+	deskDrawHugeAtGap(x, y, s, font, sc, deskDigitGap(sc));
+}
+
+static void deskDrawHugeUnitAt(uint16_t x, uint16_t y, const char *s, const Font *font, uint8_t scale) {
+	deskDrawHugeAtGap(x, y, s, font, scale, 0);
 }
 
 struct DeskHuge {
@@ -414,38 +440,40 @@ static bool deskHugeFits(const char *s, const Font *font, uint8_t scale, uint16_
 	return !(max_w > 0 && w > max_w);
 }
 
+static const struct {
+	const Font *font;
+	uint8_t scale;
+} kDeskHugeCand[] = {
+	{ &font_48_ascii, 3 },
+	{ &font_40_ascii, 3 },
+	{ &font_48_ascii, 2 },
+	{ &font_40_ascii, 2 },
+	{ &font_36_ascii, 2 },
+	{ &font_32_ascii, 2 },
+	{ &font_48_ascii, 1 },
+	{ &font_40_ascii, 1 },
+	{ &font_36_ascii, 1 },
+	{ &font_32_ascii, 1 },
+};
+
 static DeskHuge deskFitHugePair(const char *a, const char *b, uint16_t max_w, uint16_t max_h,
                                uint8_t max_scale) {
-	static const struct {
-		const Font *font;
-		uint8_t scale;
-	} cand[] = {
-		{ &font_48_ascii, 3 },
-		{ &font_40_ascii, 3 },
-		{ &font_48_ascii, 2 },
-		{ &font_40_ascii, 2 },
-		{ &font_36_ascii, 2 },
-		{ &font_32_ascii, 2 },
-		{ &font_48_ascii, 1 },
-		{ &font_40_ascii, 1 },
-		{ &font_36_ascii, 1 },
-		{ &font_32_ascii, 1 },
-	};
 	if (max_scale < 1) {
 		max_scale = 1;
 	}
 	const char *left = (a && a[0] != '\0') ? a : "0";
-	for (uint8_t i = 0; i < sizeof(cand) / sizeof(cand[0]); i++) {
-		if (cand[i].scale > max_scale) {
+	for (uint8_t i = 0; i < sizeof(kDeskHugeCand) / sizeof(kDeskHugeCand[0]); i++) {
+		if (kDeskHugeCand[i].scale > max_scale) {
 			continue;
 		}
-		if (!deskHugeFits(left, cand[i].font, cand[i].scale, max_w, max_h)) {
+		if (!deskHugeFits(left, kDeskHugeCand[i].font, kDeskHugeCand[i].scale, max_w, max_h)) {
 			continue;
 		}
-		if (b && b[0] != '\0' && !deskHugeFits(b, cand[i].font, cand[i].scale, max_w, max_h)) {
+		if (b && b[0] != '\0' &&
+		    !deskHugeFits(b, kDeskHugeCand[i].font, kDeskHugeCand[i].scale, max_w, max_h)) {
 			continue;
 		}
-		return deskHugeOf(left, cand[i].font, cand[i].scale);
+		return deskHugeOf(left, kDeskHugeCand[i].font, kDeskHugeCand[i].scale);
 	}
 	return deskHugeOf(left, &font_48_ascii, 1);
 }
@@ -453,6 +481,29 @@ static DeskHuge deskFitHugePair(const char *a, const char *b, uint16_t max_w, ui
 static DeskHuge deskFitHuge(const char *s, uint16_t max_w, uint16_t max_h, uint8_t max_scale) {
 	return deskFitHugePair(s, nullptr, max_w, max_h, max_scale);
 }
+
+static bool deskHugeCanDraw(const char *s, const Font *font) {
+	if (!s || s[0] == '\0' || !font) {
+		return false;
+	}
+	while (*s) {
+		uint32_t cp = 0;
+		s = deskNextCp(s, &cp);
+		if (cp == 0) {
+			break;
+		}
+		if (cp == 0x20) {
+			continue;
+		}
+		if (!deskGlyph(font, cp)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static uint16_t deskHugeInkTop(const char *s, const Font *font, uint8_t scale);
+static uint16_t deskHugeInkHeight(const char *s, const Font *font, uint8_t scale);
 
 static uint16_t deskHugeInkTop(const char *s, const Font *font, uint8_t scale) {
 	uint16_t top = 0xFFFF;
@@ -585,35 +636,36 @@ static uint16_t deskDrawTitle(uint16_t x, uint16_t y, uint16_t max_x, const unsi
                               uint16_t iw, uint16_t ih, const char *title,
                               const unsigned char *src_icon,
                               const char *leg_solid = nullptr, const char *leg_dot = nullptr,
-                              const char *subtitle = nullptr, uint16_t right_reserve = 0) {
+                              const char *subtitle = nullptr, uint16_t right_reserve = 0,
+                              const char *inline_note = nullptr, uint8_t src_scale = 2,
+                              const char *inline_suffix = nullptr) {
 	uint16_t cur = x;
 	if (icon && iw && ih) {
 		Paint_DrawImage(icon, cur, y, iw, ih);
 		cur = (uint16_t)(cur + iw + 6);
 	}
+	const uint16_t src_draw = (src_scale >= 2) ? kDeskSrcDraw : kDeskSrcIcon;
 	uint16_t src_x = max_x;
-	if (src_icon && max_x > kDeskSrcDraw) {
-		src_x = (uint16_t)(max_x - kDeskSrcDraw);
+	if (src_icon && max_x > src_draw) {
+		src_x = (uint16_t)(max_x - src_draw);
 		if (src_x < cur + 8) {
 			src_x = (uint16_t)(cur + 8);
 		}
-		deskDrawSrcIcon2x(src_icon, src_x, y);
+		if (src_scale >= 2) {
+			deskDrawSrcIcon2x(src_icon, src_x, y);
+		} else {
+			Paint_DrawImage(src_icon, src_x, y, kDeskSrcIcon, kDeskSrcIcon);
+		}
 	}
-	sFONT *en = &Font24;
-	const Font *ru = &font_24_cyrillic;
-	const Font *ascii = &font_24_ascii;
+	sFONT *en = &Font20;
+	const Font *ru = &font_20_cyrillic;
+	const Font *ascii = &font_20_ascii;
 	uint16_t title_max = (src_icon && src_x > 6) ? (uint16_t)(src_x - 6) : max_x;
 	if (right_reserve > 0 && title_max > right_reserve) {
 		title_max = (uint16_t)(title_max - right_reserve);
 	}
 	uint16_t avail = (title_max > cur) ? (uint16_t)(title_max - cur) : 0;
 	uint16_t tw = deskWidth(title, en, ru, ascii);
-	if (avail > 0 && tw > avail) {
-		en = &Font20;
-		ru = &font_20_cyrillic;
-		ascii = &font_20_ascii;
-		tw = deskWidth(title, en, ru, ascii);
-	}
 	if (avail > 0 && tw > avail) {
 		en = &Font16;
 		ru = &font_16_cyrillic;
@@ -629,6 +681,40 @@ static uint16_t deskDrawTitle(uint16_t x, uint16_t y, uint16_t max_x, const unsi
 	const uint16_t th = en->Height;
 	const uint16_t ty = (uint16_t)(y + (ih > th ? (ih - th) / 2 : 0));
 	deskDrawString(cur, ty, title, en, ru, ascii);
+	if (inline_note && inline_note[0]) {
+		char note[80];
+		if (inline_suffix && inline_suffix[0]) {
+			snprintf(note, sizeof(note), "- %s | %s", inline_note, inline_suffix);
+		} else {
+			snprintf(note, sizeof(note), "- %s", inline_note);
+		}
+		sFONT *nen = &Font12;
+		const Font *nru = &font_12_cyrillic;
+		const Font *nas = &font_12_ascii;
+		uint16_t nx = (uint16_t)(cur + tw + 8);
+		uint16_t n_avail = (title_max > nx) ? (uint16_t)(title_max - nx) : 0;
+		uint16_t nw = deskWidth(note, nen, nru, nas);
+		if (inline_suffix && inline_suffix[0] && (n_avail == 0 || nw > n_avail)) {
+			snprintf(note, sizeof(note), "- %s", inline_suffix);
+			nw = deskWidth(note, nen, nru, nas);
+		}
+		if (n_avail > 0 && nw <= n_avail) {
+#if defined(INTL_RU)
+			const Font *note_ink = nru;
+#else
+			const Font *note_ink = nas;
+#endif
+			const uint16_t t_top = deskHugeInkTop(title, ascii, 1);
+			const uint16_t t_h = deskHugeInkHeight(title, ascii, 1);
+			const uint16_t n_top = deskHugeInkTop(note, note_ink, 1);
+			const uint16_t n_h = deskHugeInkHeight(note, note_ink, 1);
+			int ny = (int)ty + (int)t_top + (int)t_h / 2 - (int)n_top - (int)n_h / 2;
+			if (ny < 0) {
+				ny = 0;
+			}
+			deskDrawString(nx, (uint16_t)ny, note, nen, nru, nas);
+		}
+	}
 	const uint16_t bottom_icon = (uint16_t)(y + ih);
 	uint16_t bottom_text = (uint16_t)(ty + th);
 	uint16_t sub_max = (title_max > cur) ? (uint16_t)(title_max - cur) : 0;
@@ -650,7 +736,14 @@ static uint16_t deskDrawTitle(uint16_t x, uint16_t y, uint16_t max_x, const unsi
 		deskDrawLineLegend(cur, ly, leg_solid, leg_dot);
 		bottom_text = (uint16_t)(ly + Font12.Height);
 	}
-	return (bottom_icon > bottom_text) ? bottom_icon : bottom_text;
+	uint16_t bot = (bottom_icon > bottom_text) ? bottom_icon : bottom_text;
+	if (src_icon) {
+		const uint16_t bottom_src = (uint16_t)(y + src_draw);
+		if (bottom_src > bot) {
+			bot = bottom_src;
+		}
+	}
+	return bot;
 }
 
 static void deskDrawFooter(uint16_t content_left, uint16_t content_right,
@@ -748,6 +841,130 @@ static void deskFitLabel(const char *s, uint16_t max_w, sFONT **en, const Font *
 			return;
 		}
 	}
+}
+
+static void deskFitCaption(const char *s, uint16_t max_w, sFONT **en, const Font **ru,
+                           const Font **ascii) {
+	static const struct {
+		sFONT *en;
+		const Font *ru;
+		const Font *ascii;
+	} cand[] = {
+		{ &Font24, &font_24_cyrillic, &font_24_ascii },
+		{ &Font20, &font_20_cyrillic, &font_20_ascii },
+		{ &Font16, &font_16_cyrillic, &font_16_ascii },
+		{ &Font12, &font_12_cyrillic, &font_12_ascii },
+	};
+	unsigned start = 0;
+	unsigned n = 0;
+	if (s) {
+		while (s[n] != '\0') {
+			n++;
+		}
+	}
+	if (n > 6) {
+		start = 2;
+	}
+	for (unsigned i = start; i < 4; i++) {
+		*en = cand[i].en;
+		*ru = cand[i].ru;
+		*ascii = cand[i].ascii;
+		if (!s || s[0] == '\0' || max_w == 0) {
+			return;
+		}
+		if (deskWidth(s, *en, *ru, *ascii) <= max_w) {
+			return;
+		}
+	}
+}
+
+struct DeskUnitFit {
+	bool huge;
+	const Font *font;
+	uint8_t scale;
+	sFONT *en;
+	const Font *ru;
+	const Font *ascii;
+	uint16_t w;
+	uint16_t ink_h;
+	uint16_t ink_top;
+};
+
+static bool deskUnitFitsCand(const char *u, uint16_t max_w, uint16_t max_h, uint8_t i) {
+	if (!deskHasText(u)) {
+		return true;
+	}
+	const Font *font = kDeskHugeCand[i].font;
+	const uint8_t scale = kDeskHugeCand[i].scale;
+	if (!deskHugeCanDraw(u, font)) {
+		return false;
+	}
+	if (deskHugeWidthUnit(u, font, scale) > max_w) {
+		return false;
+	}
+	if (max_h > 0 && deskHugeInkHeight(u, font, scale) > max_h) {
+		return false;
+	}
+	return true;
+}
+
+static DeskUnitFit deskPickUnitUnder(const char *uL, const char *uR, uint16_t max_w,
+                                    uint8_t after_cand, uint16_t max_h) {
+	DeskUnitFit out;
+	out.huge = false;
+	out.font = &font_32_ascii;
+	out.scale = 1;
+	out.en = &Font20;
+	out.ru = &font_20_cyrillic;
+	out.ascii = &font_20_ascii;
+	out.w = 0;
+	out.ink_h = Font20.Height;
+	out.ink_top = 0;
+	const uint8_t n = (uint8_t)(sizeof(kDeskHugeCand) / sizeof(kDeskHugeCand[0]));
+	uint8_t start = after_cand;
+	if (start >= n) {
+		start = (uint8_t)(n - 1);
+	}
+	for (uint8_t i = start; i < n; i++) {
+		if (!deskUnitFitsCand(uL, max_w, max_h, i) || !deskUnitFitsCand(uR, max_w, max_h, i)) {
+			continue;
+		}
+		out.huge = true;
+		out.font = kDeskHugeCand[i].font;
+		out.scale = kDeskHugeCand[i].scale;
+		const char *sample = deskHasText(uR) ? uR : uL;
+		out.w = deskHugeWidthUnit(sample, out.font, out.scale);
+		out.ink_h = deskHugeInkHeight(sample, out.font, out.scale);
+		out.ink_top = deskHugeInkTop(sample, out.font, out.scale);
+		if (deskHasText(uL) && deskHasText(uR)) {
+			const uint16_t hl = deskHugeInkHeight(uL, out.font, out.scale);
+			const uint16_t hr = deskHugeInkHeight(uR, out.font, out.scale);
+			out.ink_h = (hl > hr) ? hl : hr;
+		}
+		return out;
+	}
+	sFONT *en = &Font20;
+	const Font *ru = &font_20_cyrillic;
+	const Font *ascii = &font_20_ascii;
+	const char *sample = deskHasText(uR) ? uR : uL;
+	deskFitLabel(sample, max_w, &en, &ru, &ascii);
+	if (deskHasText(uL) && deskHasText(uR)) {
+		sFONT *en2 = en;
+		const Font *ru2 = ru;
+		const Font *as2 = ascii;
+		deskFitLabel(uL, max_w, &en2, &ru2, &as2);
+		if (en2->Height < en->Height) {
+			en = en2;
+			ru = ru2;
+			ascii = as2;
+		}
+	}
+	out.en = en;
+	out.ru = ru;
+	out.ascii = ascii;
+	out.ink_h = en->Height;
+	out.w = deskWidth(sample, en, ru, ascii);
+	return out;
 }
 
 static void deskDrawHugeWithSide(uint16_t col_x, uint16_t col_w, uint16_t ink_y,
@@ -868,6 +1085,22 @@ static const char *deskBandCo2(float ppm) {
 	return INTL_DESK_BAND_HIGH;
 }
 
+static const char *deskBandVoc(int8_t voc_level, int16_t voc_ppb) {
+	if (voc_ppb < 0) {
+		return nullptr;
+	}
+	if (voc_level < 0) {
+		return INTL_DESK_VOC_WARMUP;
+	}
+	if (voc_ppb >= 2000) {
+		return INTL_DESK_BAND_HIGH;
+	}
+	if (voc_ppb >= 250) {
+		return INTL_DESK_BAND_ELEVATED;
+	}
+	return INTL_DESK_BAND_GOOD;
+}
+
 static bool deskBandWarn(const char *band) {
 	return deskHasText(band) && (strcmp(band, INTL_DESK_BAND_HIGH) == 0 ||
 	                             strcmp(band, INTL_DESK_BAND_LOW) == 0);
@@ -923,19 +1156,35 @@ static void deskDrawStatusPair(uint16_t left_x, uint16_t right_x, uint16_t col_w
 	deskDrawStatusWord(x1, col_w, ty, band_r);
 }
 
-static uint16_t deskRowChrome(bool kick, bool cap, bool unit, bool unit_lg) {
+static constexpr uint16_t kDeskTwoCapGap = 10;
+static constexpr uint16_t kDeskTwoUnitGap = 8;
+static constexpr uint16_t kDeskTwoStatusGap = 6;
+static constexpr uint16_t kDeskTwoUnitFloor = 20;
+static constexpr uint16_t kDeskTwoUnitMax = 64;
+
+static uint16_t deskRowChrome(bool kick, uint16_t cap_h, bool unit, uint16_t unit_h) {
 	uint16_t h = 0;
 	if (kick) {
 		h = (uint16_t)(h + deskSrcDrawH(1) + 4);
 	}
-	if (cap) {
-		h = (uint16_t)(h + Font24.Height + 8);
+	if (cap_h) {
+		h = (uint16_t)(h + cap_h + kDeskTwoCapGap);
 	}
 	if (unit) {
-		h = (uint16_t)(h + 6 + Font24.Height);
+		h = (uint16_t)(h + kDeskTwoUnitGap + (unit_h > 0 ? unit_h : 28));
 	}
-	(void)unit_lg;
 	return h;
+}
+
+static uint16_t deskTwoUpMaxNumH(uint16_t stage_h, uint16_t chrome) {
+	uint16_t max_num_h = 96;
+	if (stage_h > chrome + kDeskTwoStatusGap) {
+		const uint16_t room = (uint16_t)(stage_h - chrome - kDeskTwoStatusGap);
+		if (room < max_num_h) {
+			max_num_h = room;
+		}
+	}
+	return max_num_h;
 }
 
 static void deskDrawTwoUp(uint16_t left_x, uint16_t right_x, uint16_t col_w, uint16_t mid,
@@ -951,24 +1200,51 @@ static void deskDrawTwoUp(uint16_t left_x, uint16_t right_x, uint16_t col_w, uin
 	const bool cap = solo ? deskHasText(cR) : (deskHasText(cL) || deskHasText(cR));
 	const bool unit = solo ? deskHasText(uR) : (deskHasText(uL) || deskHasText(uR));
 	const bool dual = deskHasText(band_l) || deskHasText(band_r);
-	const uint16_t chrome = deskRowChrome(kick, cap, unit, unit_lg);
+	sFONT *c_en = &Font24;
+	const Font *c_ru = &font_24_cyrillic;
+	const Font *c_ascii = &font_24_ascii;
+	uint16_t cap_h = 0;
+	if (cap) {
+		if (!solo) {
+			deskFitCaption(cL, w, &c_en, &c_ru, &c_ascii);
+		}
+		sFONT *r_en = c_en;
+		const Font *r_ru = c_ru;
+		const Font *r_ascii = c_ascii;
+		deskFitCaption(cR, w, &r_en, &r_ru, &r_ascii);
+		if (r_en->Height < c_en->Height) {
+			c_en = r_en;
+			c_ru = r_ru;
+			c_ascii = r_ascii;
+		}
+		cap_h = c_en->Height;
+	}
 	const uint16_t status_h = dual ? (uint16_t)(Font24.Height + 10) : deskStatusH(band);
 	const uint16_t num_bot = (stage_bot > status_h) ? (uint16_t)(stage_bot - status_h) : stage_bot;
 	const uint16_t stage_h = (num_bot > stage_top) ? (uint16_t)(num_bot - stage_top) : 80;
-	uint16_t max_num_h = 72;
-	if (stage_h > chrome + 8) {
-		const uint16_t room = (uint16_t)(stage_h - chrome);
-		if (room < max_num_h) {
-			max_num_h = room;
-		}
-	}
-	const DeskHuge m = solo ? deskFitHuge(vR, w, max_num_h, 2)
-	                        : deskFitHugePair(vL, vR, col_w, max_num_h, 2);
+	const uint16_t kick_h = kick ? (uint16_t)(deskSrcDrawH(1) + 4) : 0;
+	const uint16_t unit_floor = kick ? (uint16_t)44 : (unit_lg ? (uint16_t)52 : kDeskTwoUnitFloor);
+	const uint16_t unit_max = unit_lg ? (uint16_t)80 : kDeskTwoUnitMax;
+	uint16_t chrome = deskRowChrome(kick, cap_h, unit, unit ? unit_floor : 0);
+	uint16_t max_num_h = deskTwoUpMaxNumH(stage_h, chrome);
+	DeskHuge m = solo ? deskFitHuge(vR, w, max_num_h, 2)
+	                  : deskFitHugePair(vL, vR, col_w, max_num_h, 2);
 	const uint16_t ink_h = solo ? deskHugeInkHeight(vR, m.font, m.scale)
 	                            : deskPairInkH(vL, vR, m.font, m.scale);
-	const uint16_t card_h = (uint16_t)(chrome + ink_h);
-	uint16_t extra = (stage_h > card_h) ? (uint16_t)(stage_h - card_h) : 0;
-	uint16_t y = (uint16_t)(stage_top + extra / 2);
+	DeskUnitFit uf{};
+	if (unit) {
+		uint16_t above = (uint16_t)(kick_h + (cap_h ? (uint16_t)(cap_h + kDeskTwoCapGap) : 0) +
+		                            ink_h + kDeskTwoUnitGap);
+		uint16_t unit_room = (stage_h > above + 8)
+		                         ? (uint16_t)(stage_h - above - 8)
+		                         : unit_floor;
+		if (unit_room > unit_max) {
+			unit_room = unit_max;
+		}
+		uf = deskPickUnitUnder(solo ? nullptr : uL, uR, w, 0, unit_room);
+	}
+	(void)chrome;
+	uint16_t y = stage_top;
 
 	if (kick) {
 		const uint16_t kh = (uint16_t)(deskSrcDrawH(1) + 4);
@@ -980,16 +1256,11 @@ static void deskDrawTwoUp(uint16_t left_x, uint16_t right_x, uint16_t col_w, uin
 		y = (uint16_t)(y + kh);
 	}
 	if (cap) {
-		sFONT *c_en = &Font24;
-		const Font *c_ru = &font_24_cyrillic;
-		const Font *c_ascii = &font_24_ascii;
 		if (!solo) {
-			deskFitLabel(cL, w, &c_en, &c_ru, &c_ascii);
 			deskDrawCentered(left_x, w, y, cL, c_en, c_ru, c_ascii);
 		}
-		deskFitLabel(cR, w, &c_en, &c_ru, &c_ascii);
 		deskDrawCentered(x1, w, y, cR, c_en, c_ru, c_ascii);
-		y = (uint16_t)(y + Font24.Height + 8);
+		y = (uint16_t)(y + cap_h + kDeskTwoCapGap);
 	}
 	if (!solo) {
 		deskDrawHugeWithSide(left_x, w, y, vL, "", m.font, m.scale, true);
@@ -997,17 +1268,29 @@ static void deskDrawTwoUp(uint16_t left_x, uint16_t right_x, uint16_t col_w, uin
 	deskDrawHugeWithSide(x1, w, y, vR, "", m.font, m.scale, true);
 	uint16_t band_bot = (uint16_t)(y + ink_h);
 	if (unit) {
-		sFONT *uen = &Font24;
-		const Font *uru = &font_24_cyrillic;
-		const Font *uascii = &font_24_ascii;
-		const uint16_t uy = (uint16_t)(y + ink_h + 6);
-		if (!solo) {
-			deskFitLabel(uL, w, &uen, &uru, &uascii);
-			deskDrawCentered(left_x, w, uy, uL, uen, uru, uascii);
+		const uint16_t uy = (uint16_t)(y + ink_h + kDeskTwoUnitGap);
+		if (uf.huge) {
+			auto draw_unit = [&](uint16_t col, const char *u) {
+				if (!deskHasText(u)) {
+					return;
+				}
+				const uint16_t uw = deskHugeWidthUnit(u, uf.font, uf.scale);
+				const uint16_t utop = deskHugeInkTop(u, uf.font, uf.scale);
+				const int dy = (int)uy - (int)utop;
+				deskDrawHugeUnitAt(deskCenterX(col, w, uw), dy < 0 ? 0 : (uint16_t)dy, u, uf.font,
+				                  uf.scale);
+			};
+			if (!solo) {
+				draw_unit(left_x, uL);
+			}
+			draw_unit(x1, uR);
+		} else {
+			if (!solo) {
+				deskDrawCentered(left_x, w, uy, uL, uf.en, uf.ru, uf.ascii);
+			}
+			deskDrawCentered(x1, w, uy, uR, uf.en, uf.ru, uf.ascii);
 		}
-		deskFitLabel(uR, w, &uen, &uru, &uascii);
-		deskDrawCentered(x1, w, uy, uR, uen, uru, uascii);
-		band_bot = (uint16_t)(uy + Font24.Height);
+		band_bot = (uint16_t)(uy + uf.ink_h);
 	}
 	uint16_t split_bot = band_bot;
 	if (status_h && num_bot > band_bot + 4) {
@@ -1073,68 +1356,108 @@ static void deskDrawFace(uint16_t cx, uint16_t cy, uint16_t r, int mood) {
 	}
 }
 
+static bool deskBandIsWarmup(const char *band) {
+	return deskHasText(band) && strcmp(band, INTL_DESK_VOC_WARMUP) == 0;
+}
+
 static void deskDrawCo2(uint16_t content_left, uint16_t area_w,
                         uint16_t stage_top, uint16_t stage_bot,
-                        const char *value, const char *band) {
-	const char *ppm = "ppm";
-	const uint16_t ppm_w = deskWidth(ppm, &Font24, &font_24_cyrillic, &font_24_ascii);
-	const bool have_face = deskHasText(band);
-	uint16_t face_r = 28;
-	const uint16_t word_h = (uint16_t)(Font24.Height + 4);
-	const uint16_t mid_gap = 16;
-	uint16_t face_block = 0;
-	if (have_face) {
-		uint16_t d = (uint16_t)(face_r * 2);
-		face_block = (uint16_t)(mid_gap + d + 8 + word_h);
+                        const char *value, const char *unit, const char *band) {
+	if (!unit || unit[0] == '\0') {
+		unit = "ppm";
 	}
-	const uint16_t hero_bot = (have_face && stage_bot > face_block)
-	                              ? (uint16_t)(stage_bot - face_block)
-	                              : stage_bot;
+	const bool warmup = deskBandIsWarmup(band);
+	const bool have_status = deskHasText(band);
+	const uint16_t face_r = 28;
+	const uint16_t word_h = Font24.Height;
+	uint16_t bot_h = (uint16_t)(face_r * 2 + 10 + word_h + 12);
+	if (warmup) {
+		bot_h = (uint16_t)(word_h + 24);
+	}
+	if (bot_h < 88) {
+		bot_h = 88;
+	}
+	const uint16_t x1 = (uint16_t)(content_left + area_w);
+	const uint16_t hero_bot = (stage_bot > bot_h + 8) ? (uint16_t)(stage_bot - bot_h) : (uint16_t)(stage_top + 48);
 	const uint16_t hero_h = (hero_bot > stage_top) ? (uint16_t)(hero_bot - stage_top) : 48;
 	uint16_t max_num_h = (hero_h > 8) ? (uint16_t)(hero_h - 8) : 48;
-	if (max_num_h > 96) {
-		max_num_h = 96;
+	const uint16_t icon_reserve = (uint16_t)(kDeskSrcDraw + 8);
+	uint16_t num_w = area_w;
+	if (area_w > icon_reserve + 48) {
+		num_w = (uint16_t)(area_w - icon_reserve);
 	}
-	uint16_t max_num_w = (area_w > ppm_w + 16) ? (uint16_t)(area_w - ppm_w - 16) : area_w;
-	const DeskHuge huge = deskFitHuge(value, max_num_w, max_num_h, 2);
+	const DeskHuge huge = deskFitHuge(value, num_w, max_num_h, 3);
 	const uint16_t ink_h = deskHugeInkHeight(value, huge.font, huge.scale);
-	const uint16_t group_w = (uint16_t)(huge.w + 8 + ppm_w);
-	uint16_t extra = (hero_h > ink_h) ? (uint16_t)(hero_h - ink_h) : 0;
-	uint16_t drop = (uint16_t)(extra / 3);
-	if (drop < 32 && extra >= 32) {
-		drop = 32;
-	}
-	uint16_t y = (uint16_t)(stage_top + drop);
-	const uint16_t gx = deskCenterX(content_left, area_w, group_w);
-	const uint16_t ink_y = y;
 	const uint16_t ink_top = deskHugeInkTop(value, huge.font, huge.scale);
+	uint16_t ink_y = (uint16_t)(stage_top + (hero_h > ink_h ? (hero_h - ink_h) / 3 : 4));
 	const int draw_y = (int)ink_y - (int)ink_top;
-	deskDrawHugeAt(gx, draw_y < 0 ? 0 : (uint16_t)draw_y, value, huge.font, huge.scale);
-	uint16_t ppm_y = ink_y;
-	if (ink_h > Font24.Height) {
-		ppm_y = (uint16_t)(ink_y + (ink_h - Font24.Height) / 2);
-	}
-	deskDrawString((uint16_t)(gx + huge.w + 8), ppm_y, ppm, &Font24, &font_24_cyrillic, &font_24_ascii);
+	deskDrawHugeAt(deskCenterX(content_left, num_w, huge.w), draw_y < 0 ? 0 : (uint16_t)draw_y,
+	               value, huge.font, huge.scale);
 
-	if (!have_face) {
+	deskSplitH(content_left, x1, hero_bot);
+	const uint16_t mid = (uint16_t)(content_left + area_w / 2);
+	deskSplitV(mid, hero_bot, stage_bot);
+	const uint16_t left_x = content_left;
+	const uint16_t left_w = (mid > left_x + 8) ? (uint16_t)(mid - 8 - left_x) : 80;
+	const uint16_t right_x = (uint16_t)(mid + 8);
+	const uint16_t right_w = (x1 > right_x) ? (uint16_t)(x1 - right_x) : left_w;
+	const uint16_t bot_top = (uint16_t)(hero_bot + 8);
+	const uint16_t bot_inner = (stage_bot > bot_top) ? (uint16_t)(stage_bot - bot_top) : bot_h;
+
+	uint16_t unit_room = (bot_inner > 8) ? (uint16_t)(bot_inner - 8) : 48;
+	if (unit_room > 80) {
+		unit_room = 80;
+	}
+	DeskUnitFit uf = deskPickUnitUnder(nullptr, unit, left_w, 0, unit_room);
+	if (uf.huge) {
+		const uint16_t uw = deskHugeWidthUnit(unit, uf.font, uf.scale);
+		const uint16_t utop = deskHugeInkTop(unit, uf.font, uf.scale);
+		uint16_t uy = bot_top;
+		if (bot_inner > uf.ink_h) {
+			uy = (uint16_t)(bot_top + (bot_inner - uf.ink_h) / 2);
+		}
+		const int dy = (int)uy - (int)utop;
+		deskDrawHugeUnitAt(deskCenterX(left_x, left_w, uw), dy < 0 ? 0 : (uint16_t)dy, unit, uf.font,
+		                   uf.scale);
+	} else {
+		uint16_t uy = bot_top;
+		if (bot_inner > uf.ink_h) {
+			uy = (uint16_t)(bot_top + (bot_inner - uf.ink_h) / 2);
+		}
+		deskDrawCentered(left_x, left_w, uy, unit, uf.en, uf.ru, uf.ascii);
+	}
+
+	if (warmup) {
+		const uint16_t tw = deskWidth(band, &Font24, &font_24_cyrillic, &font_24_ascii);
+		uint16_t ty = bot_top;
+		if (bot_inner > word_h) {
+			ty = (uint16_t)(bot_top + (bot_inner - word_h) / 2);
+		}
+		deskDrawString(deskCenterX(right_x, right_w, tw), ty, band, &Font24, &font_24_cyrillic,
+		               &font_24_ascii);
 		return;
 	}
-	const uint16_t split_y = (uint16_t)(hero_bot + mid_gap / 2);
-	deskSplitH(content_left, (uint16_t)(content_left + area_w), split_y);
-	const uint16_t face_top = (uint16_t)(hero_bot + mid_gap);
-	const uint16_t cy = (uint16_t)(face_top + face_r + 3);
-	const uint16_t cx = (uint16_t)(content_left + area_w / 2);
+	if (!have_status) {
+		return;
+	}
+	const uint16_t stack_h = (uint16_t)(face_r * 2 + 8 + word_h);
+	uint16_t face_top = bot_top;
+	if (bot_inner > stack_h) {
+		face_top = (uint16_t)(bot_top + (bot_inner - stack_h) / 2);
+	}
+	const uint16_t cy = (uint16_t)(face_top + face_r);
+	const uint16_t cx = (uint16_t)(right_x + right_w / 2);
 	deskDrawFace(cx, cy, face_r, deskCo2Mood(band));
 	const uint16_t tw = deskWidth(band, &Font24, &font_24_cyrillic, &font_24_ascii);
 	const bool warn = deskBandWarn(band);
 	const uint16_t icon = 16;
 	const uint16_t gap = 6;
 	const uint16_t word_w = warn ? (uint16_t)(tw + gap + icon) : tw;
-	const uint16_t wx = deskCenterX(content_left, area_w, word_w);
+	const uint16_t wx = deskCenterX(right_x, right_w, word_w);
 	const uint16_t wy = (uint16_t)(face_top + face_r * 2 + 8);
 	deskDrawString(wx, wy, band, &Font24, &font_24_cyrillic, &font_24_ascii);
 	if (warn) {
-		const uint16_t iy = (uint16_t)(wy + (Font24.Height > icon ? (Font24.Height - icon) / 2 : 0));
+		const uint16_t iy = (uint16_t)(wy + (word_h > icon ? (word_h - icon) / 2 : 0));
 		Paint_DrawImage(warning_new_16x16, (uint16_t)(wx + tw + gap), iy, icon, icon);
 	}
 }
@@ -1169,16 +1492,25 @@ static float deskBarV(const analytics_last_hours_t &h, uint8_t i, uint8_t pick,
 	return h.avg[i];
 }
 
-static void deskOverlayLive(analytics_last_hours_t &h, float live, bool ok) {
+static void deskOverlayLive(analytics_last_hours_t &h, float live, bool ok,
+                           bool fill_empty_avg = true) {
 	if (!ok || h.n == 0) {
 		return;
 	}
 	const uint8_t i = (uint8_t)(h.n - 1u);
 	if (!h.has[i]) {
 		h.has[i] = true;
-		h.avg[i] = live;
+		if (fill_empty_avg) {
+			h.avg[i] = live;
+			h.minv[i] = live;
+		} else if (i > 0 && h.has[i - 1]) {
+			h.avg[i] = h.avg[i - 1];
+			h.minv[i] = live;
+		} else {
+			h.avg[i] = live;
+			h.minv[i] = live;
+		}
 		h.maxv[i] = live;
-		h.minv[i] = live;
 		h.found++;
 		return;
 	}
@@ -1233,6 +1565,55 @@ static bool deskHoursEnvelope(const analytics_last_hours_t &h, float *vmin, floa
 		*vmax = hi;
 	}
 	return any;
+}
+
+/**
+ * Line = 3h mean of the hourly (smoothed) averages.
+ * Column = this hour's raw min–max — never copied from neighbours.
+ */
+static void deskVocTwoLayer(analytics_last_hours_t &s) {
+	uint8_t found = 0;
+	for (uint8_t i = 0; i < s.n; i++) {
+		if (!s.has[i]) {
+			continue;
+		}
+		if (s.minv[i] <= 0.f && s.avg[i] > 50.f) {
+			s.minv[i] = s.avg[i];
+		}
+		if (s.minv[i] > s.avg[i]) {
+			s.minv[i] = s.avg[i];
+		}
+		if (s.maxv[i] < s.avg[i]) {
+			s.maxv[i] = s.avg[i];
+		}
+		found++;
+	}
+	s.found = found;
+	if (found < 2) {
+		return;
+	}
+	const analytics_last_hours_t src = s;
+	for (uint8_t i = 0; i < s.n; i++) {
+		if (!src.has[i]) {
+			continue;
+		}
+		float sum = 0.f;
+		uint8_t n = 0;
+		const int lo = (int)i - 1;
+		const int hi = (int)i + 1;
+		for (int j = lo; j <= hi; j++) {
+			if (j < 0 || j >= (int)src.n || !src.has[j]) {
+				continue;
+			}
+			sum += src.avg[j];
+			n++;
+		}
+		if (n > 0) {
+			s.avg[i] = sum / (float)n;
+		}
+		s.maxv[i] = src.maxv[i];
+		s.minv[i] = src.minv[i];
+	}
 }
 
 static bool deskHoursLineEnvelope(const analytics_last_hours_t &h, float *vmin, float *vmax) {
@@ -1514,6 +1895,22 @@ static void deskFillInsight(char *out, size_t n, uint8_t page_id,
 			snprintf(out, n, INTL_DESK_GRAPH_PEAK, (unsigned)peak_h);
 		}
 		break;
+	case DESK_PAGE_VOC:
+		if (!have_span) {
+			break;
+		}
+		if (peak_line >= 2000.f) {
+			snprintf(out, n, "%s", INTL_DESK_GRAPH_VOC_HIGH);
+		} else if (last < 250.f && peak_line < 250.f) {
+			snprintf(out, n, "%s", INTL_DESK_GRAPH_VOC_CALM);
+		} else if (d >= 250.f) {
+			snprintf(out, n, INTL_DESK_GRAPH_ROSE, (unsigned)lroundf(d), (unsigned)ago);
+		} else if (d <= -250.f) {
+			snprintf(out, n, INTL_DESK_GRAPH_DROPPED, (unsigned)lroundf(-d), (unsigned)ago);
+		} else {
+			snprintf(out, n, INTL_DESK_GRAPH_PEAK, (unsigned)peak_h);
+		}
+		break;
 	case DESK_PAGE_NOISE:
 		if (peak < 50.f) {
 			snprintf(out, n, "%s", INTL_DESK_GRAPH_QUIET);
@@ -1583,7 +1980,7 @@ static void deskFillInsight(char *out, size_t n, uint8_t page_id,
 
 static void deskPrepScaleEnv(const analytics_last_hours_t &h, float floor_min, float floor_max,
                              float min_span, bool pin_floor, float fill_hi, float fill_lo,
-                             float *ymin, float *ymax, float *peak) {
+                             float *ymin, float *ymax, float *peak, bool full_range = false) {
 	float lo = 0.f, hi = 0.f;
 	if (!deskHoursLineEnvelope(h, &lo, &hi)) {
 		*ymin = floor_min;
@@ -1595,13 +1992,18 @@ static void deskPrepScaleEnv(const analytics_last_hours_t &h, float floor_min, f
 	}
 	float ext_lo = lo, ext_hi = hi;
 	if (deskHoursEnvelope(h, &ext_lo, &ext_hi)) {
-		const float span = (hi > lo) ? (hi - lo) : min_span;
-		const float gate = (span * 1.8f > min_span * 2.f) ? span * 1.8f : min_span * 2.f;
-		if (ext_hi <= hi + gate && ext_hi > hi) {
-			hi = ext_hi;
-		}
-		if (ext_lo >= lo - gate && ext_lo < lo) {
+		if (full_range) {
 			lo = ext_lo;
+			hi = ext_hi;
+		} else {
+			const float span = (hi > lo) ? (hi - lo) : min_span;
+			const float gate = (span * 1.8f > min_span * 2.f) ? span * 1.8f : min_span * 2.f;
+			if (ext_hi <= hi + gate && ext_hi > hi) {
+				hi = ext_hi;
+			}
+			if (ext_lo >= lo - gate && ext_lo < lo) {
+				lo = ext_lo;
+			}
 		}
 	}
 	if (peak) {
@@ -1645,7 +2047,8 @@ static void deskFmtPeak(char *out, size_t n, float v, const char *unit) {
 	}
 }
 
-static void deskDrawHeroMax(uint16_t right, uint16_t y, const char *hero, const char *unit) {
+static void deskDrawHeroMax(uint16_t right, uint16_t y, const char *hero, const char *unit,
+                            bool max_beside = false) {
 	if (!hero || hero[0] == '\0') {
 		return;
 	}
@@ -1660,10 +2063,21 @@ static void deskDrawHeroMax(uint16_t right, uint16_t y, const char *hero, const 
 	if (right < block_w) {
 		return;
 	}
-	deskDrawString((uint16_t)(right - max_w), y, INTL_DESK_GRAPH_MAX, &Font12, &font_12_cyrillic,
-	               &font_12_ascii);
 	const uint16_t ny = (uint16_t)(y + Font12.Height + 6);
 	const uint16_t value_x = (uint16_t)(right - value_w);
+	if (max_beside) {
+		if (value_x > max_w + 6) {
+			uint16_t my = ny;
+			if (Font24.Height > Font12.Height) {
+				my = (uint16_t)(ny + (Font24.Height - Font12.Height) / 2);
+			}
+			deskDrawString((uint16_t)(value_x - max_w - 6), my, INTL_DESK_GRAPH_MAX, &Font12,
+			               &font_12_cyrillic, &font_12_ascii);
+		}
+	} else {
+		deskDrawString((uint16_t)(right - max_w), y, INTL_DESK_GRAPH_MAX, &Font12, &font_12_cyrillic,
+		               &font_12_ascii);
+	}
 	deskDrawString(value_x, ny, hero, &Font24, &font_24_cyrillic, &font_24_ascii);
 	if (unit && unit[0]) {
 		uint16_t uy = ny;
@@ -1823,6 +2237,91 @@ static bool deskOpenLinePlot(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 	return true;
 }
 
+static void deskFillRangeBand(const desk_line_plot_t &p, const analytics_last_hours_t &series) {
+	if (series.n == 0) {
+		return;
+	}
+	const int span = (int)p.right - (int)p.left;
+	int half = (series.n > 1) ? (span / (int)(series.n - 1) / 3) : 8;
+	if (half < 5) {
+		half = 5;
+	}
+	if (half > 12) {
+		half = 12;
+	}
+	for (uint8_t i = 0; i < series.n; i++) {
+		if (!series.has[i]) {
+			continue;
+		}
+		const float mx = (series.maxv[i] > series.avg[i]) ? series.maxv[i] : series.avg[i];
+		const float mn = (series.minv[i] < series.avg[i]) ? series.minv[i] : series.avg[i];
+		const int cx = deskLineX(p, series.n, i);
+		int y_hi = (int)deskLineY(p, mx);
+		int y_lo = (int)deskLineY(p, mn);
+		if (y_hi > y_lo) {
+			const int t = y_hi;
+			y_hi = y_lo;
+			y_lo = t;
+		}
+		if (y_lo - y_hi < 4) {
+			continue;
+		}
+		int x0 = cx - half;
+		int x1 = cx + half;
+		if (x0 < (int)p.left) {
+			x0 = (int)p.left;
+		}
+		if (x1 > (int)p.right) {
+			x1 = (int)p.right;
+		}
+		if (y_hi < (int)p.top) {
+			y_hi = (int)p.top;
+		}
+		if (y_lo > (int)p.bottom) {
+			y_lo = (int)p.bottom;
+		}
+		for (int x = x0; x <= x1; x++) {
+			for (int py = y_hi; py <= y_lo; py++) {
+				if ((x & 1) != 0 && (py & 1) != 0) {
+					Paint_SetPixel((UWORD)x, (UWORD)py, BLACK);
+				}
+			}
+		}
+	}
+}
+
+static void deskStrokeEnvelope(const desk_line_plot_t &p, const analytics_last_hours_t &series) {
+	int prev_x = 0;
+	uint16_t prev_hi = 0;
+	uint16_t prev_lo = 0;
+	bool have_prev = false;
+	for (uint8_t i = 0; i < series.n; i++) {
+		if (!series.has[i]) {
+			continue;
+		}
+		const float mx = (series.maxv[i] > series.avg[i]) ? series.maxv[i] : series.avg[i];
+		const float mn = (series.minv[i] < series.avg[i]) ? series.minv[i] : series.avg[i];
+		const int cx = deskLineX(p, series.n, i);
+		const uint16_t y_hi = deskLineY(p, mx);
+		const uint16_t y_lo = deskLineY(p, mn);
+		if (have_prev) {
+			if ((int)prev_hi != (int)y_hi) {
+				Paint_DrawLine((UWORD)prev_x, prev_hi, (UWORD)cx, y_hi, BLACK, DOT_PIXEL_1X1,
+				               LINE_STYLE_DOTTED);
+			}
+			if ((int)prev_lo != (int)y_lo && (int)y_lo != (int)y_hi &&
+			    (int)prev_lo != (int)prev_hi) {
+				Paint_DrawLine((UWORD)prev_x, prev_lo, (UWORD)cx, y_lo, BLACK, DOT_PIXEL_1X1,
+				               LINE_STYLE_DOTTED);
+			}
+		}
+		prev_x = cx;
+		prev_hi = y_hi;
+		prev_lo = y_lo;
+		have_prev = true;
+	}
+}
+
 static void deskFillArea(const desk_line_plot_t &p, const analytics_last_hours_t &series) {
 	int prev_x = 0;
 	int prev_y = 0;
@@ -1856,7 +2355,7 @@ static void deskFillArea(const desk_line_plot_t &p, const analytics_last_hours_t
 static void deskStrokeSeries(const desk_line_plot_t &p, const analytics_last_hours_t &series,
                              LINE_STYLE style, DOT_PIXEL width, const char *unit,
                              bool mark_peak, bool mark_trough, bool annotate, bool fill = true,
-                             bool hollow = false) {
+                             bool hollow = false, bool peak_number_on_ext = true) {
 	if (series.n == 0 || series.found == 0) {
 		return;
 	}
@@ -1896,7 +2395,7 @@ static void deskStrokeSeries(const desk_line_plot_t &p, const analytics_last_hou
 			Paint_DrawCircle((UWORD)cx, cy, 2, BLACK, DOT_PIXEL_1X1, DRAW_FILL_FULL);
 		}
 		const bool is_peak = have_ext && mark_peak && i == peak_i;
-		if (annotate && !is_peak) {
+		if (annotate && (!is_peak || !peak_number_on_ext)) {
 			char lab[12];
 			deskFmtPeak(lab, sizeof(lab), series.avg[i], nullptr);
 			deskDrawPeakTag(p, cx, cy, lab);
@@ -1917,9 +2416,11 @@ static void deskStrokeSeries(const desk_line_plot_t &p, const analytics_last_hou
 		}
 		Paint_DrawCircle((UWORD)cx, y_ext, 4, WHITE, DOT_PIXEL_1X1, DRAW_FILL_FULL);
 		Paint_DrawCircle((UWORD)cx, y_ext, 3, BLACK, DOT_PIXEL_1X1, DRAW_FILL_FULL);
-		char lab[16];
-		deskFmtPeak(lab, sizeof(lab), ext, nullptr);
-		deskDrawPeakTag(p, cx, y_ext, lab);
+		if (peak_number_on_ext) {
+			char lab[16];
+			deskFmtPeak(lab, sizeof(lab), ext, nullptr);
+			deskDrawPeakTag(p, cx, y_ext, lab);
+		}
 	}
 	if (mark_trough && trough_i != peak_i && series.has[trough_i]) {
 		const float avg = series.avg[trough_i];
@@ -1943,16 +2444,39 @@ static float deskSeriesPeak(const analytics_last_hours_t &h) {
 	return (h.maxv[peak_i] > h.avg[peak_i]) ? h.maxv[peak_i] : h.avg[peak_i];
 }
 
+static float deskSeriesLinePeak(const analytics_last_hours_t &h) {
+	float p = NAN;
+	for (uint8_t i = 0; i < h.n; i++) {
+		if (!h.has[i]) {
+			continue;
+		}
+		if (isnan(p) || h.avg[i] > p) {
+			p = h.avg[i];
+		}
+	}
+	return p;
+}
+
 static void deskDrawHourLine(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
                              const analytics_last_hours_t &series, float ymin, float ymax,
                              float fill_hi, float fill_lo, const char *unit, bool hours,
                              const analytics_last_hours_t *overlay = nullptr,
-                             bool overlay_is_max = false) {
+                             bool overlay_is_max = false, bool range_band = false) {
 	const bool dual = overlay && overlay->found && series.found;
 	const float p1 = deskSeriesPeak(series);
 	const float p2 = (overlay && overlay->found) ? deskSeriesPeak(*overlay) : NAN;
 	desk_line_plot_t plot{};
 	if (!deskOpenLinePlot(x, y, w, h, ymin, ymax, fill_hi, fill_lo, hours, &series, &plot)) {
+		return;
+	}
+	if (range_band && !dual) {
+		deskFillRangeBand(plot, series);
+		if (deskThrOn(fill_hi) && fill_hi > plot.ymin && fill_hi < plot.ymax) {
+			const uint16_t ty = deskLineY(plot, fill_hi);
+			Paint_DrawLine(plot.left, ty, plot.right, ty, BLACK, DOT_PIXEL_1X1, LINE_STYLE_DOTTED);
+		}
+		deskStrokeSeries(plot, series, LINE_STYLE_SOLID, DOT_PIXEL_2X2, unit, false, false, true,
+		                 false, false, false);
 		return;
 	}
 	if (dual) {
@@ -1983,6 +2507,8 @@ static const char *deskGraphMapType(uint8_t page_id, uint8_t graph_i) {
 		return graph_i >= 1 ? "humidity" : "temperature";
 	case DESK_PAGE_CO2:
 		return "co2";
+	case DESK_PAGE_VOC:
+		return "voc";
 	case DESK_PAGE_NOISE:
 		return "noise";
 	default:
@@ -2007,6 +2533,8 @@ static const char *deskGraphFooter(uint8_t page_id, uint8_t graph_i) {
 		return graph_i >= 1 ? INTL_DISP_HUMIDITY : INTL_DISP_TEMPERATURE;
 	case DESK_PAGE_CO2:
 		return INTL_DESK_FOOTER_CO2;
+	case DESK_PAGE_VOC:
+		return INTL_DESK_FOOTER_VOC;
 	case DESK_PAGE_NOISE:
 		return INTL_DESK_FOOTER_NOISE;
 	case DESK_PAGE_PRESSURE:
@@ -2118,6 +2646,17 @@ static void deskDrawGraphPage(const main_screen_values_t &values, uint8_t page_i
 		fill_hi = 1000.f;
 		unit = "ppm";
 		break;
+	case DESK_PAGE_VOC:
+		analyticsReadLastHours(analytics_hour_series_t::VocIndex, s);
+		live = (float)values.voc_ppb;
+		live_ok = values.voc_level >= 0 && values.voc_ppb > 0;
+		pin = false;
+		floor_min = 0.f;
+		floor_max = 500.f;
+		min_span = 250.f;
+		fill_hi = 250.f;
+		unit = INTL_DESK_VOC_UNIT;
+		break;
 	case DESK_PAGE_NOISE:
 		analyticsReadLastHours(analytics_hour_series_t::NoiseAvg, s);
 		analyticsReadLastHours(analytics_hour_series_t::Noise, s2);
@@ -2163,7 +2702,7 @@ static void deskDrawGraphPage(const main_screen_values_t &values, uint8_t page_i
 	}
 	}
 
-	deskOverlayLive(s, live, live_ok);
+	deskOverlayLive(s, live, live_ok, page_id != DESK_PAGE_VOC);
 	if (apply_temp) {
 		deskHoursApply(s, tempCToDisplay);
 	}
@@ -2221,15 +2760,24 @@ static void deskDrawGraphPage(const main_screen_values_t &values, uint8_t page_i
 		return;
 	}
 
+	analytics_last_hours_t plot_s = s;
+	if (page_id == DESK_PAGE_VOC) {
+		deskVocTwoLayer(plot_s);
+		if (plot_s.found < 2) {
+			deskDrawInsight(x0, w, (uint16_t)(y0 + 40), INTL_DESK_GRAPH_COLLECTING);
+			draw_qr();
+			return;
+		}
+	}
 	float ymin, ymax, peak;
 	if (overlay && overlay->found) {
 		analytics_last_hours_t both{};
 		deskUnionHours(s, *overlay, both);
 		deskPrepScaleEnv(both, floor_min, floor_max, min_span, pin, fill_hi, fill_lo, &ymin, &ymax,
-		                 &peak);
+		                 &peak, page_id == DESK_PAGE_VOC);
 	} else {
-		deskPrepScaleEnv(s, floor_min, floor_max, min_span, pin, fill_hi, fill_lo, &ymin, &ymax,
-		                 &peak);
+		deskPrepScaleEnv(plot_s, floor_min, floor_max, min_span, pin, fill_hi, fill_lo, &ymin, &ymax,
+		                 &peak, page_id == DESK_PAGE_VOC);
 	}
 	(void)peak;
 	if (page_id == DESK_PAGE_CLIMATE || page_id == DESK_PAGE_CLIMATE_INSIGHT) {
@@ -2242,10 +2790,16 @@ static void deskDrawGraphPage(const main_screen_values_t &values, uint8_t page_i
 			}
 		}
 	}
+	if (page_id == DESK_PAGE_VOC) {
+		if (ymin < 0.f) {
+			ymin = 0.f;
+		}
+	}
 	{
 		char hero[16];
 		hero[0] = 0;
-		float show = deskSeriesPeak(s);
+		float show = (page_id == DESK_PAGE_VOC) ? deskSeriesLinePeak(plot_s)
+		                                       : deskSeriesPeak(s);
 		if (overlay && overlay->found) {
 			const float p2 = deskSeriesPeak(*overlay);
 			if (!isnan(p2) && (isnan(show) || p2 > show)) {
@@ -2258,11 +2812,16 @@ static void deskDrawGraphPage(const main_screen_values_t &values, uint8_t page_i
 		uint16_t icon_left =
 		    (x1 + 6 > kDeskSrcDraw) ? (uint16_t)(x1 + 6 - kDeskSrcDraw) : x0;
 		const uint16_t hero_right = (icon_left > 4) ? (uint16_t)(icon_left - 4) : x0;
-		deskDrawHeroMax(hero_right, (uint16_t)(title_y + 4), hero, unit);
+		deskDrawHeroMax(hero_right, (uint16_t)(title_y + 4), hero, unit,
+		                page_id == DESK_PAGE_VOC);
 	}
-	deskDrawHourLine(x0, y0, w, (uint16_t)(plot_bot > y0 ? plot_bot - y0 : 0), s, ymin, ymax,
-	                 fill_hi, fill_lo, unit, true, overlay, overlay_is_max);
-	deskFillInsight(tip, sizeof(tip), page_id, (page_id == DESK_PAGE_NOISE && overlay) ? *overlay : s,
+	deskDrawHourLine(x0, y0, w, (uint16_t)(plot_bot > y0 ? plot_bot - y0 : 0), plot_s, ymin, ymax,
+	                 fill_hi, fill_lo, unit, true, overlay, overlay_is_max,
+	                 page_id == DESK_PAGE_VOC);
+	deskFillInsight(tip, sizeof(tip), page_id,
+	                (page_id == DESK_PAGE_NOISE && overlay)
+	                    ? *overlay
+	                    : (page_id == DESK_PAGE_VOC ? plot_s : s),
 	                pick, fill_hi, fill_lo, nullptr, kDeskBarAvg, NAN, NAN, graph_i);
 	deskDrawInsight(x0, w, (uint16_t)(plot_bot + 4), tip);
 	draw_qr();
@@ -2305,6 +2864,14 @@ void drawDeskMainBody(const main_screen_values_t &values,
 		title = INTL_DESK_TITLE_CO2;
 		footer = INTL_DESK_FOOTER_CO2;
 		break;
+	case DESK_PAGE_VOC:
+		icon = nullptr;
+		iw = 0;
+		ih = 0;
+		src_icon = insight_32x32;
+		title = INTL_DESK_TITLE_VOC;
+		footer = INTL_DESK_FOOTER_VOC;
+		break;
 	case DESK_PAGE_NOISE:
 		icon = ear_hearing_34x34;
 		src_icon = urban_32x32;
@@ -2342,9 +2909,16 @@ void drawDeskMainBody(const main_screen_values_t &values,
 			title_sub = deskGraphSubtitle(page_id, graph_i);
 		}
 	}
+	uint16_t title_reserve = is_graph ? 108u : 0u;
+	if (is_graph && page_id == DESK_PAGE_VOC) {
+		// Title is VOC - lab note | Beta. The max label sits beside the number.
+		title_reserve = 0;
+	}
 	uint16_t title_bot = deskDrawTitle(content_left + 6, title_y, content_right, icon, iw, ih,
 	                                  title, src_icon, title_leg_s, title_leg_d, title_sub,
-	                                  is_graph ? 108u : 0u);
+	                                  title_reserve,
+	                                  page_id == DESK_PAGE_VOC ? INTL_DESK_VOC_NOTE : nullptr, 2,
+	                                  page_id == DESK_PAGE_VOC ? INTL_DESK_VOC_BETA : nullptr);
 	if (is_graph) {
 		const uint16_t hero_bot =
 		    (uint16_t)(title_y + 4 + Font12.Height + 6 + Font24.Height);
@@ -2354,12 +2928,15 @@ void drawDeskMainBody(const main_screen_values_t &values,
 	}
 	const uint16_t inner_x0 = (uint16_t)(content_left + 6);
 	const uint16_t inner_x1 = (uint16_t)(content_right - 6);
-	const uint16_t inner_y0 = (uint16_t)(title_bot + 10);
+	uint16_t inner_y0 = (uint16_t)(title_bot + 2);
+	if (!is_graph && page_id != DESK_PAGE_PRESSURE && inner_y0 > 22) {
+		inner_y0 = (uint16_t)(inner_y0 - 20);
+	}
 	const uint16_t inner_y1 = (footer_y > 6) ? (uint16_t)(footer_y - 4) : inner_y0;
 	const uint16_t mid = (uint16_t)(inner_x0 + (inner_x1 - inner_x0) / 2);
 	const uint16_t left_x = inner_x0;
-	const uint16_t right_x = (uint16_t)(mid + 8);
-	uint16_t col_w = (mid > left_x + 8) ? (uint16_t)(mid - 8 - left_x) : 80;
+	const uint16_t right_x = (uint16_t)(mid + 6);
+	uint16_t col_w = (mid > left_x + 6) ? (uint16_t)(mid - 6 - left_x) : 80;
 	const uint16_t right_w = (inner_x1 > right_x) ? (uint16_t)(inner_x1 - right_x) : col_w;
 	if (right_w < col_w) {
 		col_w = right_w;
@@ -2385,7 +2962,7 @@ void drawDeskMainBody(const main_screen_values_t &values,
 		deskDrawTwoUp(left_x, right_x, col_w, mid, inner_y0, inner_y1,
 		              "", "PM2.5", a, "µg/m³",
 		              "", "PM10", b, "µg/m³",
-		              deskBandPm(values.pm25, values.pm10), false);
+		              deskBandPm(values.pm25, values.pm10), false, true);
 		break;
 	}
 	case DESK_PAGE_CLIMATE:
@@ -2394,7 +2971,7 @@ void drawDeskMainBody(const main_screen_values_t &values,
 		deskDrawTwoUp(left_x, right_x, col_w, mid, inner_y0, inner_y1,
 		              "", INTL_DISP_TEMPERATURE, a, cfgTempDisplayUnit(),
 		              "", INTL_DISP_HUMIDITY, b, "%",
-		              nullptr, false, true,
+		              nullptr, false, false,
 		              deskBandOneTemp(values.temp_outdoor),
 		              deskBandOneHum(values.hum_outdoor));
 		break;
@@ -2404,13 +2981,22 @@ void drawDeskMainBody(const main_screen_values_t &values,
 		deskDrawTwoUp(left_x, right_x, col_w, mid, inner_y0, inner_y1,
 		              "", INTL_DISP_TEMPERATURE, a, cfgTempDisplayUnit(),
 		              "", INTL_DISP_HUMIDITY, b, "%",
-		              nullptr, false, true,
+		              nullptr, false, false,
 		              deskBandOneTemp(values.temp_indoor),
 		              deskBandOneHum(values.hum_indoor));
 		break;
 	case DESK_PAGE_CO2:
 		deskFormat(a, sizeof(a), values.co2, 0, false);
-		deskDrawCo2(inner_x0, inner_w, inner_y0, inner_y1, a, deskBandCo2(values.co2));
+		deskDrawCo2(inner_x0, inner_w, inner_y0, inner_y1, a, "ppm", deskBandCo2(values.co2));
+		break;
+	case DESK_PAGE_VOC:
+		if (values.voc_ppb < 0) {
+			snprintf(a, sizeof(a), "%s", INTL_DISP_NO_DATA);
+		} else {
+			deskFormat(a, sizeof(a), (float)values.voc_ppb, 0, false);
+		}
+		deskDrawCo2(inner_x0, inner_w, inner_y0, inner_y1, a, INTL_DESK_VOC_UNIT,
+		            deskBandVoc(values.voc_level, values.voc_ppb));
 		break;
 	case DESK_PAGE_NOISE:
 		deskFormat(a, sizeof(a), values.noise_avg, 0, false);
@@ -2418,7 +3004,7 @@ void drawDeskMainBody(const main_screen_values_t &values,
 		deskDrawTwoUp(left_x, right_x, col_w, mid, inner_y0, inner_y1,
 		              "", "AVG", a, "dBA",
 		              "", "MAX", b, "dBA",
-		              deskBandNoise(values.noise_avg, values.noise_max), false);
+		              deskBandNoise(values.noise_avg, values.noise_max), false, true);
 		break;
 	case DESK_PAGE_PRESSURE:
 	default: {

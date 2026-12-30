@@ -35,10 +35,23 @@ public:
   bool endReading();
   int remainingReadingMillis();
 
+#if defined(ALTRUIST_BUILD_DEBUG)
+  bool debugNewData = false;
+  uint8_t debugStatus = 0;
+  uint32_t debugGasResistance = 0;
+  int debugReadCode = 0;
+#endif
   float temperature;
   uint32_t pressure;
   float humidity;
   uint32_t gas_resistance;
+  /** True only when this reading has both gas-valid and heater-stable flags. */
+  bool gas_valid = false;
+  /** Last field status (NEW_DATA | GASM_VALID | HEAT_STAB). */
+  uint8_t gas_status = 0;
+  /** ADC gas range 0–15 from the last field. */
+  uint8_t gas_range = 0;
+  uint32_t gasVariantId() const { return gas_sensor.variant_id; }
 
 private:
   uint8_t _i2c_num;

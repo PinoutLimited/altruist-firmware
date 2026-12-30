@@ -536,12 +536,9 @@ void extractMainScreenValues(const JsonDocument &doc, main_screen_values_t &valu
     
     // Update metrics to get current uptime
     updateMetrics();
-    
-    // Determine which sensor to use for temperature and humidity based on uptime
-    // First 6 minutes (360 seconds): use BME680
-    // After 5 minutes: use SCD4x
-    bool use_bme680_for_temp_hum = true;  // Insight: temperature and humidity come only from BME680 (SCD41 runs hotter inside the case)
-    
+
+    // Indoor climate: BME680 (board-heat compensation). SCD4x is CO2 only;
+    // its T/H are uncompensated and made two Insights next to each other disagree.
     // Indoor CO2 with validation (min 150 ppm) - always from SCD4x
     if (data.containsKey("SCD4x")) {
         auto scd = data["SCD4x"];
@@ -549,34 +546,19 @@ void extractMainScreenValues(const JsonDocument &doc, main_screen_values_t &valu
             float co2 = scd["co2"]["value"].as<float>();
             values.co2 = (co2 >= 150.0f) ? co2 : -1;
         }
-        
-        // SCD4x also provides temperature and humidity - use after 5 minutes
-        if (!use_bme680_for_temp_hum) {
-            if (scd.containsKey("temperature")) {
-                float temp = scd["temperature"]["value"].as<float>();
-                values.temp_indoor = isValidRange(temp, -40, 80) ? temp : -1000;
-            }
-            if (scd.containsKey("humidity")) {
-                float hum = scd["humidity"]["value"].as<float>();
-                values.hum_indoor = isValidRange(hum, 0, 100) ? hum : -1;
-            }
-        }
     }
-    
+
     // Indoor environment with validation
-    // BME680: use for temp/humidity during first 5 minutes, always use for pressure
+    // BME680: climate T/H (compensated) and pressure
     if (data.containsKey("BME680")) {
         auto bme = data["BME680"];
-        if (use_bme680_for_temp_hum) {
-            // First 6 minutes: use BME680 for temperature and humidity
-            if (bme.containsKey("temperature")) {
-                float temp = bme["temperature"]["value"].as<float>();
-                values.temp_indoor = isValidRange(temp, -40, 80) ? temp : -1000;
-            }
-            if (bme.containsKey("humidity")) {
-                float hum = bme["humidity"]["value"].as<float>();
-                values.hum_indoor = isValidRange(hum, 0, 100) ? hum : -1;
-            }
+        if (bme.containsKey("temperature")) {
+            float temp = bme["temperature"]["value"].as<float>();
+            values.temp_indoor = isValidRange(temp, -40, 80) ? temp : -1000;
+        }
+        if (bme.containsKey("humidity")) {
+            float hum = bme["humidity"]["value"].as<float>();
+            values.hum_indoor = isValidRange(hum, 0, 100) ? hum : -1;
         }
         // Always use BME680 for pressure (SCD4x doesn't provide pressure)
         if (bme.containsKey("pressure")) {
@@ -599,6 +581,8 @@ void extractMainScreenValues(const JsonDocument &doc, main_screen_values_t &valu
                 values.voc_level = 1;
             } else if (level == 0) {
                 values.voc_level = 0;
+            } else if (level < 0) {
+                values.voc_level = -1;
             }
         }
         if (bme.containsKey("voc_index")) {
@@ -609,6 +593,16 @@ void extractMainScreenValues(const JsonDocument &doc, main_screen_values_t &valu
                 values.voc_index = 100;
             } else {
                 values.voc_index = (uint8_t)index;
+            }
+        }
+        if (bme.containsKey("voc_ppb")) {
+            const int ppb = bme["voc_ppb"]["value"].as<int>();
+            if (ppb < 0) {
+                values.voc_ppb = 0;
+            } else if (ppb > 10000) {
+                values.voc_ppb = 10000;
+            } else {
+                values.voc_ppb = (int16_t)ppb;
             }
         }
     }

@@ -36,7 +36,6 @@ namespace cfg {
 	char robonomics_proto_connectivity_host[LEN_ROBONOMICS_CONNECTIVITY_HOST] = "";
 	bool map_send_csv = true;
 	bool map_send_proto = true;
-	unsigned node_id = 0;
 	bool rws_auto_register = true;
 	unsigned rws_group_mode = RWS_GROUP_STANDALONE;
 	char rws_group_id[LEN_RWS_GROUP_ID] = "";
@@ -52,7 +51,7 @@ namespace cfg {
 	bool send2influx = SEND2INFLUX;
 	bool send2csv = SEND2CSV;
 	bool lora_uart_enabled = false;
-	unsigned lora_uart_sending_intervall_ms = 180000;
+	unsigned lora_uart_sending_intervall_ms = 1800000;
 	char lora_dest_node[LEN_LORA_DEST_NODE] = "";
 
 	bool auto_update = AUTO_UPDATE;
@@ -81,7 +80,7 @@ namespace cfg {
 
 	char temp_correction[LEN_TEMP_CORRECTION] = TEMP_CORRECTION;
 	char pressure_correction[LEN_PRESSURE_CORRECTION] = PRESSURE_CORRECTION;
-	char pressure_unit[LEN_PRESSURE_UNIT] = PRESSURE_UNIT_MMHG;
+	char pressure_unit[LEN_PRESSURE_UNIT] = PRESSURE_UNIT_HPA;
 	char temp_unit[LEN_TEMP_UNIT] = TEMP_UNIT_C;
 	char date_format[LEN_DATE_FORMAT] = DATE_FORMAT_MDY;
 	char local_hostname[LEN_LOCAL_HOSTNAME] = "";
@@ -99,8 +98,9 @@ namespace cfg {
 	unsigned desk_home = DESK_PAGE_AIR;
 	bool analytics_sleep_add_urban = false;
 
-	unsigned leds_brightness = 100; // Default 100% = 30% actual brightness (scaled down)
+	unsigned leds_brightness = 100; // Default 100% = 10% actual on Insight (scaled down)
 	bool leds_on = true;
+	unsigned leds_mode = 2; // Insight default: alerts only (missing JSON key keeps this)
 	unsigned leds_off_hour = 0; // Default off at 00:00 (local time)
 	unsigned leds_on_hour = 6;  // Default on at 06:00 (local time)
 	unsigned analytics_night_start_hour = 22 * 60; // minutes from midnight (key name legacy)

@@ -94,7 +94,8 @@ void webserver_config_send_body_post(WebServer &server) {
 			c.cfg_val.as_str[c.cfg_len] = '\0';
 			break;
 		case Config_Type_Password:
-			if (server_arg.length()) {
+			if (server_arg.length() && server_arg != F(CFG_PASSWORD_KEEP_MASK) &&
+			    server_arg != F("********")) {
 				server_arg.toCharArray(c.cfg_val.as_str, LEN_CFG_PASSWORD);
 			}
 			break;
@@ -177,6 +178,10 @@ void webserver_config_send_body_post(WebServer &server) {
 	}
 
 #ifdef ALTRUIST_INSIGHT
+	if (cfg::leds_mode > LEDS_MODE_ALERTS) {
+		cfg::leds_mode = LEDS_MODE_ALERTS;
+	}
+	cfg::leds_on = (cfg::leds_mode != LEDS_MODE_OFF);
 	// Keep LED schedule values in a safe 0..23 range even for crafted requests.
 	if (cfg::leds_off_hour > 23) cfg::leds_off_hour = 0;
 	if (cfg::leds_on_hour > 23) cfg::leds_on_hour = 6;
@@ -328,7 +333,6 @@ void webserver_config_send_body_get(WebServer &server, String& page_content, boo
 	page_content += F("<p class='form-hint'>");
 	page_content += FPSTR(INTL_RWS_OWNER_HINT);
 	page_content += F("</p>");
-	add_form_input(page_content, Config_node_id, FPSTR(INTL_NODE_ID), 10);
 	add_form_input(page_content, Config_datalog_sending_intervall_ms, FPSTR(INTL_DATALOG_SENDING_INTERVAL), 5);
 	{
 		String current_node = String(cfg::robonomics_public_node);
@@ -628,6 +632,13 @@ void webserver_config_send_body_get(WebServer &server, String& page_content, boo
 	add_form_checkbox(Config_www_basicauth_enabled, FPSTR(INTL_BASICAUTH), true);
 	add_form_input(page_content, Config_www_username, FPSTR(INTL_USER), LEN_WWW_USERNAME-1);
 	add_form_input(page_content, Config_www_password, FPSTR(INTL_PASSWORD), LEN_CFG_PASSWORD-1);
+	page_content += F("<p class='form-hint'>");
+	if (cfg::www_password[0] != '\0') {
+		page_content += FPSTR(INTL_WWW_PASSWORD_SET_HINT);
+	} else {
+		page_content += FPSTR(INTL_WWW_PASSWORD_HINT);
+	}
+	page_content += F("</p>");
 
 	page_content += F("</div></section>");
 
@@ -639,9 +650,15 @@ void webserver_config_send_body_get(WebServer &server, String& page_content, boo
 	page_content += F("<section class='config-section");
 	page_content += F("'");
 	append_section_anchor("cfg-debug");
-	page_content += F("><h2 class='config-section__title'>" INTL_PANEL_TITLE_DEBUG "</h2>"
-		"<div class='config-section__body'>");
-	add_form_input(page_content, Config_debug, FPSTR(INTL_DEBUG_LEVEL), 1);
+	page_content += F("><h2 class='config-section__title'>");
+	page_content += FPSTR(INTL_MEASUREMENT_INTERVAL);
+	page_content += F("</h2><div class='config-section__body'>");
+	page_content += F("<input type='hidden' name='debug' value='");
+	page_content += String(cfg::debug);
+	page_content += F("'>");
+	if (!hub_mode) {
+		page_content += F("<p><a href='/advanced#debug'>" INTL_SUPPORT_LOG_TITLE "</a></p>");
+	}
 	add_form_input(page_content, Config_sending_intervall_ms, FPSTR(INTL_MEASUREMENT_INTERVAL), 5);
 	page_content += F("</div></section>");
 	}
@@ -653,18 +670,44 @@ void webserver_config_send_body_get(WebServer &server, String& page_content, boo
 		append_section_anchor("cfg-leds");
 		page_content += F("><h2 class='config-section__title'>" INTL_PANEL_TITLE_LEDS "</h2>"
 			"<div class='config-section__body'>");
+#ifdef ALTRUIST_INSIGHT
+		{
+			unsigned mode = (cfg::leds_mode > LEDS_MODE_ALERTS) ? LEDS_MODE_ALERTS : cfg::leds_mode;
+			auto addLedsRadio = [&](unsigned value, const __FlashStringHelper *label,
+			                        const __FlashStringHelper *hint) {
+				page_content += F("<label class='guest-option'><input type='radio' name='leds_mode' value='");
+				page_content += String(value);
+				page_content += F("'");
+				if (value == mode) {
+					page_content += F(" checked");
+				}
+				page_content += F("/><span><strong>");
+				page_content += label;
+				page_content += F("</strong><span class='dash-row__desc'>");
+				page_content += hint;
+				page_content += F("</span></span></label>");
+			};
+			page_content += F("<div class='config-cluster'><h3 class='config-cluster__title'>");
+			page_content += FPSTR(INTL_LEDS_MODE_GROUP);
+			page_content += F("</h3>");
+			addLedsRadio(LEDS_MODE_OFF, FPSTR(INTL_LEDS_MODE_OFF), FPSTR(INTL_LEDS_MODE_OFF_HINT));
+			addLedsRadio(LEDS_MODE_ALERTS, FPSTR(INTL_LEDS_MODE_ALERTS), FPSTR(INTL_LEDS_MODE_ALERTS_HINT));
+			addLedsRadio(LEDS_MODE_ALWAYS, FPSTR(INTL_LEDS_MODE_ALWAYS), FPSTR(INTL_LEDS_MODE_ALWAYS_HINT));
+			page_content += F("</div>");
+		}
+		page_content += F("<div class='form-fields-pack'>");
+		add_form_input(page_content, Config_leds_brightness, FPSTR(INTL_LEDS_BRIGHTNESS), 5);
+		page_content += F("</div><div id='leds-always-options'><div class='form-fields-pack'>");
+		add_form_input(page_content, Config_leds_off_hour, FPSTR(INTL_LEDS_OFF_HOUR), 2);
+		add_form_input(page_content, Config_leds_on_hour, FPSTR(INTL_LEDS_ON_HOUR), 2);
+		page_content += F("</div><p class='form-hint'>");
+		page_content += FPSTR(INTL_LEDS_SCHEDULE_HINT);
+		page_content += F("</p></div>");
+#else
 		add_form_checkbox(Config_leds_on, FPSTR(INTL_LEDS_ON), true);
 		page_content += F("<div class='form-fields-pack'>");
 		add_form_input(page_content, Config_leds_brightness, FPSTR(INTL_LEDS_BRIGHTNESS), 5);
-#ifdef ALTRUIST_INSIGHT
-		add_form_input(page_content, Config_leds_off_hour, FPSTR(INTL_LEDS_OFF_HOUR), 2);
-		add_form_input(page_content, Config_leds_on_hour, FPSTR(INTL_LEDS_ON_HOUR), 2);
-#endif
 		page_content += F("</div>");
-#ifdef ALTRUIST_INSIGHT
-		page_content += F("<p class='form-hint'>");
-		page_content += FPSTR(INTL_LEDS_SCHEDULE_HINT);
-		page_content += F("</p>");
 #endif
 		page_content += F("</div></section>");
 	}
@@ -816,6 +859,9 @@ void webserver_config_send_body_get(WebServer &server, String& page_content, boo
 		"<div class='config-section__body'>");
 	add_form_input(page_content, Config_fs_ssid, FPSTR(INTL_FS_WIFI_NAME), LEN_FS_SSID-1);
 	add_form_input(page_content, Config_fs_pwd, FPSTR(INTL_PASSWORD), LEN_CFG_PASSWORD-1);
+	page_content += F("<p class='form-hint'>");
+	page_content += FPSTR(INTL_FS_PWD_HINT);
+	page_content += F("</p>");
 	page_content += F("</div></section>");
 
 	maybe_flush();

@@ -142,15 +142,83 @@ void add_reading_metrics_grid_end(String& page_content) {
 	page_content += F("</div>");
 }
 
-void add_reading_metric_card(String& page_content, const __FlashStringHelper* label, const String& value, const char* unit) {
+const char* reading_metric_icon_key(const String& type) {
+#if defined(ALTRUIST_URBAN_C3_LITE)
+	(void)type;
+	return nullptr;
+#else
+	if (type == "temperature" || type.endsWith("_temperature")) {
+		return "temp";
+	}
+	if (type == "humidity" || type.endsWith("_humidity")) {
+		return "hum";
+	}
+	if (type == "voc_index" || type == "voc_phrase" || type == "voc_ppb") {
+		return "voc";
+	}
+	if (type == "co2") {
+		return "co2";
+	}
+	if (type == "P2" || type == "SDS_P2" || type.endsWith("_P2")) {
+		return "pm25";
+	}
+	if (type == "P1" || type == "SDS_P1" || type.endsWith("_P1")) {
+		return "pm10";
+	}
+	if (type == "pressure" || type == "BME280_pressure" || type.endsWith("_pressure")) {
+		return "pressure";
+	}
+	if (type == "noiseMax" || type == "noiseAvg" || type == "PCBA_noiseMax" || type == "PCBA_noiseAvg" ||
+	    type.endsWith("_noiseMax") || type.endsWith("_noiseAvg")) {
+		return "noise";
+	}
+	return nullptr;
+#endif
+}
+
+namespace {
+
+void append_reading_metric_icon(String& page_content, const char* icon_key) {
+#if defined(ALTRUIST_URBAN_C3_LITE)
+	(void)page_content;
+	(void)icon_key;
+#else
+	if (!icon_key || icon_key[0] == '\0') {
+		return;
+	}
+	if (!strcmp(icon_key, "temp")) {
+		page_content += F("<img class='reading-card__icon' src='" WEB_METRIC_ICON_TEMP_SRC "' alt='' width='24' height='24' decoding='async'/>");
+	} else if (!strcmp(icon_key, "hum")) {
+		page_content += F("<img class='reading-card__icon' src='" WEB_METRIC_ICON_HUM_SRC "' alt='' width='24' height='24' decoding='async'/>");
+	} else if (!strcmp(icon_key, "voc")) {
+		page_content += F("<img class='reading-card__icon' src='" WEB_METRIC_ICON_VOC_SRC "' alt='' width='24' height='24' decoding='async'/>");
+	} else if (!strcmp(icon_key, "co2")) {
+		page_content += F("<img class='reading-card__icon' src='" WEB_METRIC_ICON_CO2_SRC "' alt='' width='24' height='24' decoding='async'/>");
+	} else if (!strcmp(icon_key, "pm25")) {
+		page_content += F("<img class='reading-card__icon' src='" WEB_METRIC_ICON_PM25_SRC "' alt='' width='24' height='24' decoding='async'/>");
+	} else if (!strcmp(icon_key, "pm10")) {
+		page_content += F("<img class='reading-card__icon' src='" WEB_METRIC_ICON_PM10_SRC "' alt='' width='24' height='24' decoding='async'/>");
+	} else if (!strcmp(icon_key, "pressure")) {
+		page_content += F("<img class='reading-card__icon' src='" WEB_METRIC_ICON_PRESSURE_SRC "' alt='' width='24' height='24' decoding='async'/>");
+	} else if (!strcmp(icon_key, "noise")) {
+		page_content += F("<img class='reading-card__icon' src='" WEB_METRIC_ICON_NOISE_SRC "' alt='' width='24' height='24' decoding='async'/>");
+	}
+#endif
+}
+
+} // namespace
+
+void add_reading_metric_card(String& page_content, const __FlashStringHelper* label, const String& value, const char* unit, const char* icon_key) {
 	const bool text_value = (unit == nullptr || unit[0] == '\0') && value.length() > 12;
 	page_content += F("<div class='reading-card");
 	if (text_value) {
 		page_content += F(" reading-card--text");
 	}
 	page_content += F("'><span class='reading-card__label'>");
+	append_reading_metric_icon(page_content, icon_key);
+	page_content += F("<span class='reading-card__label-text'>");
 	page_content += label;
-	page_content += F("</span><div class='reading-card__reading'><span class='reading-card__value'>");
+	page_content += F("</span></span><div class='reading-card__reading'><span class='reading-card__value'>");
 	page_content += value;
 	page_content += F("</span>");
 	if (unit != nullptr && unit[0] != '\0') {
@@ -161,15 +229,17 @@ void add_reading_metric_card(String& page_content, const __FlashStringHelper* la
 	page_content += F("</div></div>");
 }
 
-void add_reading_metric_card(String& page_content, const String& label, const String& value, const char* unit) {
+void add_reading_metric_card(String& page_content, const String& label, const String& value, const char* unit, const char* icon_key) {
 	const bool text_value = (unit == nullptr || unit[0] == '\0') && value.length() > 12;
 	page_content += F("<div class='reading-card");
 	if (text_value) {
 		page_content += F(" reading-card--text");
 	}
 	page_content += F("'><span class='reading-card__label'>");
+	append_reading_metric_icon(page_content, icon_key);
+	page_content += F("<span class='reading-card__label-text'>");
 	page_content += label;
-	page_content += F("</span><div class='reading-card__reading'><span class='reading-card__value'>");
+	page_content += F("</span></span><div class='reading-card__reading'><span class='reading-card__value'>");
 	page_content += value;
 	page_content += F("</span>");
 	if (unit != nullptr && unit[0] != '\0') {
@@ -193,6 +263,8 @@ void add_data_api_status_row(String& page_content, const String& api_name, const
 	page_content += F("</span><div class='data-api__details'>");
 	if (status == "OK") {
 		page_content += F("<span class='data-api__badge data-api__badge--ok'>OK</span>");
+	} else if (status == "OFF") {
+		page_content += F("<span class='data-api__badge'>Off</span>");
 	} else {
 		page_content += F("<span class='data-api__badge data-api__badge--err'>Error</span>");
 	}
@@ -572,7 +644,19 @@ String form_select_reg() {
 
 void add_form_input(String& page_content, const ConfigShapeId cfgid, const __FlashStringHelper* info, const int length, bool enabled) {
 	RESERVE_STRING(s, MED_STR);
-	if (enabled) {
+	String t_value;
+	String attrs;
+	String cls;
+	ConfigShapeEntry c;
+	memcpy_P(&c, &configShape[cfgid], sizeof(ConfigShapeEntry));
+	const bool is_password = (c.cfg_type == Config_Type_Password);
+	if (is_password) {
+		s = F("<div class='form-group form-group--password'>"
+				"<label for='{n}'>{i}</label>"
+				"<div class='password-wrap'>"
+				"<input type='{t}' name='{n}' id='{n}' placeholder='{i}' value='{v}' maxlength='{l}'{c}{a}{d}/>"
+				"{e}</div></div>");
+	} else if (enabled) {
 		s = F("<div class='form-group'>"
 				"<label for='{n}'>{i}</label>"
 				"<input type='{t}' name='{n}' id='{n}' placeholder='{i}' value='{v}' maxlength='{l}'{c}{a}/>"
@@ -583,11 +667,6 @@ void add_form_input(String& page_content, const ConfigShapeId cfgid, const __Fla
 			"<input type='{t}' name='{n}' id='{n}' placeholder='{i}' value='{v}' maxlength='{l}'{c}{a} disabled/>"
 			"</div>");
 	}
-	String t_value;
-	String attrs;
-	String cls;
-	ConfigShapeEntry c;
-	memcpy_P(&c, &configShape[cfgid], sizeof(ConfigShapeEntry));
 	switch (c.cfg_type) {
 	case Config_Type_UInt:
 		t_value = String(*c.cfg_val.as_uint);
@@ -615,6 +694,11 @@ void add_form_input(String& page_content, const ConfigShapeId cfgid, const __Fla
 		if (c.cfg_type == Config_Type_Password) {
 			s.replace("{t}", F("password"));
 			info = FPSTR(INTL_PASSWORD);
+			attrs += F(" autocomplete='new-password'");
+			if (c.cfg_val.as_str && c.cfg_val.as_str[0] != '\0') {
+				t_value = F(CFG_PASSWORD_KEEP_MASK);
+				attrs += F(" data-keep-mask='1' onfocus=\"if(this.getAttribute('data-keep-mask')==='1'){this.value='';this.removeAttribute('data-keep-mask');}\"");
+			}
 		} else {
 			t_value = c.cfg_val.as_str;
 			t_value.replace("'", "&#39;");
@@ -631,6 +715,10 @@ void add_form_input(String& page_content, const ConfigShapeId cfgid, const __Fla
 	s.replace("{l}", String(length));
 	s.replace("{c}", cls);
 	s.replace("{a}", attrs);
+	if (is_password) {
+		s.replace("{d}", enabled ? emptyString : F(" disabled"));
+		s.replace("{e}", FPSTR(WEB_PASSWORD_TOGGLE_BTN));
+	}
 	page_content += s;
 }
 
@@ -727,9 +815,12 @@ bool topbarApiHasIssue(const api_status_t* st) {
 	return topbarApiHasSends(st) && !st->is_ok;
 }
 
-void topbarAppendSendApiRow(String& out, const __FlashStringHelper* label, const api_status_t* st) {
+void topbarAppendSendApiRow(String& out, const __FlashStringHelper* label, const api_status_t* st,
+                            bool disabled = false) {
 	out += F("<div class='app-topbar__send-row");
-	if (topbarApiHasIssue(st)) {
+	if (disabled) {
+		out += F(" app-topbar__send-row--muted");
+	} else if (topbarApiHasIssue(st)) {
 		out += F(" app-topbar__send-row--warn");
 	} else if (topbarApiHasSends(st) && st->is_ok) {
 		out += F(" app-topbar__send-row--ok");
@@ -740,7 +831,9 @@ void topbarAppendSendApiRow(String& out, const __FlashStringHelper* label, const
 		"<span class='app-topbar__send-row-lbl'>");
 	out += label;
 	out += F("</span><span class='app-topbar__send-row-val'><span class='app-topbar__dot'></span>");
-	if (!topbarApiHasSends(st)) {
+	if (disabled) {
+		out += FPSTR(INTL_TOPBAR_SEND_OFF);
+	} else if (!topbarApiHasSends(st)) {
 		out += F("—");
 	} else {
 		if (!st->is_ok) {
@@ -754,7 +847,7 @@ void topbarAppendSendApiRow(String& out, const __FlashStringHelper* label, const
 		out += String(st->count_sends);
 	}
 	out += F("</span></div>");
-	if (st != nullptr && st->last_send_time != 0) {
+	if (!disabled && st != nullptr && st->last_send_time != 0) {
 		const String age_line = topbarFormatLastSendAge(st->last_send_time);
 		if (age_line.length() > 0) {
 			out += F("<span class='app-topbar__send-row-age'>");
@@ -773,8 +866,9 @@ void fill_app_topbar_placeholders(String& topbar, const device_status_t& deviceS
 
 	const api_status_t* map_st = topbarFindApi(deviceStatus, "Robonomics Map");
 	const api_status_t* datalog_st = topbarFindApi(deviceStatus, "Robonomics Datalog");
-	const bool send_issue = topbarApiHasIssue(map_st) || topbarApiHasIssue(datalog_st);
-	const bool any_sends = topbarApiHasSends(map_st) || topbarApiHasSends(datalog_st);
+	const bool map_off = !cfgMapPublishEnabled();
+	const bool send_issue = (!map_off && topbarApiHasIssue(map_st)) || topbarApiHasIssue(datalog_st);
+	const bool any_sends = (!map_off && topbarApiHasSends(map_st)) || topbarApiHasSends(datalog_st);
 
 	const bool ota_available =
 		(deviceStatus.ota_check_ui == device_status_t::OtaCheckUi_Available);
@@ -841,7 +935,7 @@ void fill_app_topbar_placeholders(String& topbar, const device_status_t& deviceS
 	send_chip += F("<span class='app-topbar__chip-lbl'>");
 	send_chip += FPSTR(INTL_TOPBAR_SEND);
 	send_chip += F("</span><div class='app-topbar__send-rows'>");
-	topbarAppendSendApiRow(send_chip, FPSTR(INTL_TOPBAR_MAP), map_st);
+	topbarAppendSendApiRow(send_chip, FPSTR(INTL_TOPBAR_MAP), map_st, map_off);
 	topbarAppendSendApiRow(send_chip, FPSTR(INTL_TOPBAR_DATALOG), datalog_st);
 	send_chip += F("</div>");
 	if (robonomics_addr.length() > 0 && strcasecmp(robonomics_addr.c_str(), "Not Set") != 0) {
@@ -1056,6 +1150,51 @@ void append_guest_device_access(String& page_content, const String& ip, const St
 		"})();</script>");
 }
 
+void append_guest_setup_passwords_card(String& page_content, const String& ip, const String& sensor_ss58,
+                                       bool show_error) {
+	page_content += F("<div class='guest-page'><div class='guest-card guest__setup-finish'>");
+#ifdef ALTRUIST_INSIGHT
+	page_content += F("<div class='guest__setup-header'>"
+		"<span class='guest__step-label'>" INTL_GUEST_SETUP_STEP_2_LABEL "</span>"
+		"<h2 class='guest__step-title'>" INTL_GUEST_SETUP_PASSWORDS_TITLE "</h2>"
+		"</div>");
+#else
+	page_content += F("<div class='guest__connected'><h2 class='guest__connect-title'>"
+		INTL_GUEST_SETUP_PASSWORDS_TITLE "</h2></div>");
+#endif
+	append_guest_device_access(page_content, ip, sensor_ss58);
+	page_content += F("<p class='form-hint guest-hint'>" INTL_GUEST_SETUP_PASSWORDS_INTRO "</p>");
+	if (show_error) {
+		page_content += F("<div class='ui-notice ui-notice--err'><strong>"
+			INTL_GUEST_SETUP_PASSWORD_ERROR "</strong></div>");
+	}
+	page_content += F("<form class='guest-wizard-form' method='POST' action='/setup_passwords'>"
+		"<div class='form-group form-group--password'>"
+		"<label for='fs_pwd'>" INTL_GUEST_FS_PWD_LABEL "</label>"
+		"<div class='password-wrap'><input type='password' name='fs_pwd' id='fs_pwd' required minlength='");
+	page_content += String(SETUP_PASSWORD_MIN_LEN);
+	page_content += F("' maxlength='");
+	page_content += String(SETUP_AP_PASSWORD_MAX_LEN);
+	page_content += F("' autocomplete='new-password' spellcheck='false'/>");
+	page_content += FPSTR(WEB_PASSWORD_TOGGLE_BTN);
+	page_content += F("</div></div>"
+		"<p class='form-hint'>" INTL_GUEST_FS_PWD_HINT "</p>"
+		"<div class='form-group form-group--password'>"
+		"<label for='www_password'>" INTL_GUEST_WWW_PWD_LABEL "</label>"
+		"<div class='password-wrap'><input type='password' name='www_password' id='www_password' required minlength='");
+	page_content += String(SETUP_PASSWORD_MIN_LEN);
+	page_content += F("' maxlength='");
+	page_content += String(LEN_CFG_PASSWORD - 1);
+	page_content += F("' autocomplete='new-password' spellcheck='false'/>");
+	page_content += FPSTR(WEB_PASSWORD_TOGGLE_BTN);
+	page_content += F("</div></div>"
+		"<p class='form-hint'>" INTL_GUEST_WWW_PWD_HINT "</p>"
+		"<div class='guest-form-footer'>"
+		"<button type='submit' class='submit-btn guest__setup-finish-btn'>" INTL_SETUP_CONTINUE "</button>"
+		"</div></form></div></div>");
+	page_content += FPSTR(WEB_GUEST_WIZARD_SUBMIT_JS);
+}
+
 void append_guest_success_restart_ui(String& page_content) {
 	const unsigned pause_sec = (unsigned)(GUEST_SUCCESS_PAGE_DELAY_MS / 1000UL);
 	page_content += F("<p class='form-hint' id='guest-restart-hint'>");
@@ -1074,11 +1213,20 @@ void append_guest_success_restart_ui(String& page_content) {
 		"tick();var iv=setInterval(tick,1000);})();</script>");
 }
 
+void append_device_backup_need_password_notice(String& page_content) {
+	page_content += F("<div class='ui-notice ui-notice--warn device-backup-need-pwd'><p>");
+	page_content += FPSTR(INTL_DEVICE_BACKUP_NEED_PASSWORD);
+	page_content += F("</p><p><a href='/#cfg-auth'>");
+	page_content += FPSTR(INTL_DEVICE_BACKUP_NEED_PASSWORD_LINK);
+	page_content += F("</a></p></div>");
+}
+
 void append_device_backup_restore_form(String& page_content, const __FlashStringHelper* hint, bool guest_mode) {
 	String action = F("/restore-backup");
 	if (guest_mode) {
 		action = F("/guest-restore");
 	}
+	const bool need_www = !guest_mode && cfg::www_password[0] == '\0';
 
 	page_content += F("<section class='hub-backup__panel hub-backup__panel--restore'>"
 		"<h3 class='hub-backup__title'>");
@@ -1089,7 +1237,11 @@ void append_device_backup_restore_form(String& page_content, const __FlashString
 	page_content += F("</p>"
 		"<form method='POST' action='");
 	page_content += action;
-	page_content += F("' enctype='multipart/form-data' class='hub-backup__form' data-backup-restore-form='1'>");
+	page_content += F("' enctype='multipart/form-data' class='hub-backup__form");
+	if (need_www) {
+		page_content += F(" hub-backup__form--locked");
+	}
+	page_content += F("' data-backup-restore-form='1'>");
 	page_content += F("<div class='hub-backup__file-field'>"
 		"<label class='hub-backup__file-label' for='device-backup-file'>");
 	page_content += FPSTR(INTL_DEVICE_BACKUP_FILE_LABEL);
@@ -1108,7 +1260,11 @@ void append_device_backup_restore_form(String& page_content, const __FlashString
 		page_content += F("<div class='hub-backup__file-picker'>"
 			"<input type='file' class='hub-backup__file-input' id='");
 		page_content += file_input_id;
-		page_content += F("' name='backup' accept='.json,application/json'>"
+		page_content += F("' name='backup' accept='.json,application/json'");
+		if (need_www) {
+			page_content += F(" disabled");
+		}
+		page_content += F(">"
 			"<label for='");
 		page_content += file_input_id;
 		page_content += F("' class='hub-backup__file-btn'>");
@@ -1144,9 +1300,16 @@ void append_device_backup_restore_form(String& page_content, const __FlashString
 			"</script>");
 	}
 
-	page_content += F("</div>"
-		"<div class='confirm-action__buttons'>"
-		"<button type='submit' class='confirm-btn confirm-btn--danger' data-backup-restore='1'>");
+	page_content += F("</div>");
+	if (need_www) {
+		append_device_backup_need_password_notice(page_content);
+	}
+	page_content += F("<div class='confirm-action__buttons'>"
+		"<button type='submit' class='confirm-btn confirm-btn--danger' data-backup-restore='1'");
+	if (need_www) {
+		page_content += F(" disabled");
+	}
+	page_content += F(">");
 	page_content += FPSTR(INTL_DEVICE_BACKUP_RESTORE);
 	page_content += F("</button></div></form></section>");
 
@@ -1284,10 +1447,13 @@ void append_app_sidebar(String& page_content) {
 	page_content += FPSTR(INTL_NAV_MAINTENANCE);
 	page_content += F("</span>"
 		"<a class='app-sidebar__subitem' href='/advanced#debug'>");
-	page_content += FPSTR(INTL_DEBUG_LEVEL);
+	page_content += F(INTL_SUPPORT_LOG_TITLE);
 	page_content += F("</a>"
 		"<a class='app-sidebar__subitem' href='/advanced#backup'>");
 	page_content += FPSTR(INTL_DEVICE_BACKUP_TITLE);
+	page_content += F("</a>"
+		"<a class='app-sidebar__subitem' href='/provision'>");
+	page_content += FPSTR(INTL_PROVISION_TITLE);
 	page_content += F("</a>"
 		"<a class='app-sidebar__subitem' href='/advanced#restart'>");
 	page_content += FPSTR(INTL_RESTART_SENSOR);

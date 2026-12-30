@@ -36,8 +36,6 @@ namespace cfg {
 	extern char robonomics_proto_connectivity_host[LEN_ROBONOMICS_CONNECTIVITY_HOST];
 	extern bool map_send_csv;
 	extern bool map_send_proto;
-	/** CPS NodeId from create_node; 0 = unset (omitted / default in proto Meta). */
-	extern unsigned node_id;
 	extern bool rws_auto_register;
 	extern unsigned rws_group_mode;
 	extern char rws_group_id[LEN_RWS_GROUP_ID];
@@ -85,7 +83,7 @@ namespace cfg {
 	extern char temp_correction[LEN_TEMP_CORRECTION];
 	/** Added to BME280 hPa / BME680 (as hPa, converted to Pa). */
 	extern char pressure_correction[LEN_PRESSURE_CORRECTION];
-	/** Display unit for web / e-ink / graphs: `mmhg` (default) or `hpa`. Map/JSON stay SI. */
+	/** Display unit for web / e-ink / graphs: `hpa` (default) or `mmhg`. Map/JSON stay SI. */
 	extern char pressure_unit[LEN_PRESSURE_UNIT];
 	/** Display unit: `c` (default) or `f`. Map/JSON stay °C. */
 	extern char temp_unit[LEN_TEMP_UNIT];
@@ -118,6 +116,8 @@ namespace cfg {
 
 	extern unsigned leds_brightness;
 	extern bool leds_on;
+	/** Insight: 0 = off, 1 = always (legacy segments), 2 = air/CO2 alerts (default). */
+	extern unsigned leds_mode;
 	extern unsigned leds_off_hour;
 	extern unsigned leds_on_hour;
 	/** Sleep analytics window: minutes from midnight [0..1439] (local). NVS keys stay *_hour for compatibility; values <=23 are treated as legacy whole hours. */
