@@ -25,11 +25,9 @@ UPD_ROOT="$HTDOCS/upd.sensors.robonomics.network"
 STAMP="$(TZ=Europe/Moscow date +%Y%m%d)_09-00"
 
 # channel dir (relative to UPD_ROOT) -> stable artifacts to copy
-# Urban C3 is left out on purpose: it keeps its current snapshot until R_2026-12 has run on a real C3.
-# Most C3 in the field are still on 06.1 and would all jump at once. To serve C3 again, add:
-#	"urban/esp32c3 latest32c3_en latest32c3_ru"
 CHANNELS=(
 	"insight/esp32c6 latest32c6ins_en latest32c6ins_ru"
+	"urban/esp32c3 latest32c3_en latest32c3_ru"
 	"urban/esp32c6 latest32c6urb_en latest32c6urb_ru"
 )
 # OTA_PRODUCT=insight|urban rotates only that product's channels; the others keep serving their current
