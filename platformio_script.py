@@ -55,12 +55,40 @@ def _write_artifact(source_path, output_dir, file_name, digest, version):
     (output_dir / version_name).write_text(f"{version}\n", encoding="ascii")
 
 
+def _partition_size(value):
+    value = value.strip().lower()
+    for suffix, factor in (("k", 1024), ("m", 1024 * 1024)):
+        if value.endswith(suffix):
+            return int(value[:-1], 0) * factor
+    return int(value, 0)
+
+
+def _check_image_fits(image_path):
+    # PlatformIO's own "Flash: N%" adds up a fixed list of ELF sections and misses .eh_frame,
+    # so it stayed green for a C3 image larger than its slot. Compare the real file instead.
+    table = pathlib.Path(env.subst("$PROJECT_DIR")) / env.GetProjectOption("board_build.partitions")
+    rows = [
+        [cell.strip() for cell in line.split(",")]
+        for line in table.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    slot = min(_partition_size(row[4]) for row in rows if row[1] == "app")
+    size = image_path.stat().st_size
+    print(f"Image size: {size} of {slot} bytes ({size / slot:.1%}), {slot - size} free")
+    if size > slot:
+        raise RuntimeError(
+            f"{image_path.name} is {size - slot} bytes larger than the app slot in {table.name}: "
+            "OTA would refuse it"
+        )
+
+
 # Touch html-content.h so PlatformIO recompiles files that include it.
 # This keeps __DATE__ fresh instead of stale from cached object files.
 pathlib.Path(os.path.join(env.subst("$PROJECT_DIR"), "webserver", "html-content.h")).touch()
 
 
 def after_build(source, target, env):
+    _check_image_fits(pathlib.Path(target[0].path))
     environment_name = env.subst("$PIOENV")
     publish_artifacts = _project_option("custom_publish_artifacts")
     if publish_artifacts == "no":
