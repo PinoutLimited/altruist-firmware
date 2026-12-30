@@ -4,6 +4,10 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Improvements
+
+- **Urban noise error names the cause** — The support log now writes `i2s_no_signal` when the I2S driver runs but the microphone line is flat (no microphone or a broken wire), and keeps `i2s_init_failed` for a driver that did not start. Both carry the ESP-IDF error code.
+
 ## [R_2026-12](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-12) — 2026-12-30
 
 ### Improvements
