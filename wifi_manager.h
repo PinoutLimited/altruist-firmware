@@ -12,6 +12,14 @@ uint8_t wifiPortalRescan(void);
 void wifiPortalMaybeRescan(void);
 struct_wifiInfo* wifiPortalScanCache(uint8_t* out_count);
 
+/**
+ * WiFi.mode() with the build's regulatory domain applied every time the radio comes up.
+ * US build (ALTRUIST_WIFI_REGION_US, FCC): country US, channels 1–11, manual policy — neither the
+ * router's beacon (802.11d) nor any setting can widen it. Other builds keep the ESP-IDF default.
+ * Every non-OFF mode switch in the firmware goes through here, so the AP of first setup is covered too.
+ */
+bool wifiMode(wifi_mode_t mode);
+
 bool connectWifi(SensorWebServer &webserver, bool station_join_already_started = false);
 void wifiConfig(SensorWebServer &webserver);
 

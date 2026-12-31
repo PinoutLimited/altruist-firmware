@@ -27,6 +27,7 @@
 #include <sys/stat.h>
 #include "./intl.h"
 #include "./utils.h"
+#include "./wifi_manager.h"
 #include "./defines.h"
 #include "diagnostics.h"
 //#include "./ext_def.h"
@@ -67,14 +68,14 @@ String get_chipid() {
 	
 	if (cached_chipid.length() == 0) {  // Only get it once
 		WiFiMode_t previousMode = WiFi.getMode();  // Save current mode
-		WiFi.mode(WIFI_STA);  // Initialize WiFi to get MAC
+		wifiMode(WIFI_STA);  // Initialize WiFi to get MAC
 		String mac = WiFi.macAddress();
 		mac.replace(":", "");  // "AA:BB:CC:DD:EE:FF" -> "AABBCCDDEEFF"
 		cached_chipid = mac;
 		
 		// Restore previous mode only if it wasn't OFF
 		if (previousMode != WIFI_OFF) {
-			WiFi.mode(previousMode);
+			wifiMode(previousMode);
 		}
 		// If it was OFF, leave it in STA mode for the wifi manager to handle
 	}
