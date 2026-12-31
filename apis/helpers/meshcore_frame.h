@@ -34,6 +34,9 @@ extern "C" {
 #define MESHCORE_SERIAL_FROM_RADIO '>'
 #define MESHCORE_SERIAL_HEADER_LEN 3u
 #define MESHCORE_CHANNEL_DATA_CMD_HEADER_LEN 5u
+#define MESHCORE_RESP_CODE_OK 0u
+#define MESHCORE_RESP_CODE_ERR 1u
+#define MESHCORE_RX_FRAME_MAX 176u
 #define MESHCORE_CHANNEL_DATA_PACKET_MAX \
 	(MESHCORE_SERIAL_HEADER_LEN + MESHCORE_CHANNEL_DATA_CMD_HEADER_LEN + MESHCORE_TRANSPORT_MTU)
 
@@ -49,6 +52,25 @@ size_t meshcoreEncodeFragment(const uint8_t *payload, size_t payload_len, const 
  * '<' len16le | CMD_SEND_CHANNEL_DATA channel_idx 0xFF(flood) data_type16le | frame */
 size_t meshcoreEncodeChannelDataPacket(uint8_t channel_idx, const uint8_t *frame, size_t frame_len, uint8_t *out,
 				       size_t out_cap);
+
+/* Radio -> host serial frames: '>' len16le | frame. */
+typedef struct {
+	uint8_t state;
+	uint16_t len;
+	uint16_t got;
+	uint8_t buf[MESHCORE_RX_FRAME_MAX];
+} MeshcoreRxParser;
+
+void meshcoreRxReset(MeshcoreRxParser *parser);
+
+/* Feeds one byte. Returns the frame length when a whole frame is in parser->buf, else 0.
+ * Frames longer than MESHCORE_RX_FRAME_MAX are skipped. */
+size_t meshcoreRxFeed(MeshcoreRxParser *parser, uint8_t byte);
+
+typedef enum { MESHCORE_REPLY_OTHER = 0, MESHCORE_REPLY_OK, MESHCORE_REPLY_ERR } MeshcoreReply;
+
+/* Classifies a radio frame; *err_code gets the companion ERR_CODE_* for MESHCORE_REPLY_ERR. */
+MeshcoreReply meshcoreClassifyReply(const uint8_t *frame, size_t len, uint8_t *err_code);
 
 #ifdef __cplusplus
 }

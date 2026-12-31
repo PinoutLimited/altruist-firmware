@@ -53,6 +53,7 @@ namespace cfg {
 	bool lora_uart_enabled = false;
 	unsigned lora_uart_sending_intervall_ms = 1800000;
 	char lora_dest_node[LEN_LORA_DEST_NODE] = "";
+	bool lora_meshcore = false;
 
 	bool auto_update = AUTO_UPDATE;
 	bool use_beta = USE_BETA;  // Retained so existing config files remain readable.

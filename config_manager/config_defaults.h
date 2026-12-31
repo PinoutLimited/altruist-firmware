@@ -55,6 +55,7 @@ namespace cfg {
 	extern unsigned lora_uart_sending_intervall_ms;
 	/** Meshtastic dest node id: 8 hex digits, optional leading '!'. Empty = do not send. */
 	extern char lora_dest_node[LEN_LORA_DEST_NODE];
+	extern bool lora_meshcore;
 
 	extern bool auto_update;
 	extern bool use_beta;  // Legacy persisted key; ignored by channel-aware OTA.

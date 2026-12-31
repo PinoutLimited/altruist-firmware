@@ -5,6 +5,7 @@
 #include "../../config_manager/config_defaults.h"
 #include "../../defines.h"
 #include "../../utils.h"
+#include "meshcore_frame.h"
 #include "meshtastic_frame.h"
 #include "meshtastic_toradio.h"
 #include "proto_envelope.h"
@@ -23,6 +24,7 @@ constexpr unsigned LORA_HANDSHAKE_BOOT_MS = 15000;
 constexpr unsigned long LORA_HANDSHAKE_RETRY_MS = 15000UL;
 constexpr size_t LORA_RX_MAX = 512;
 constexpr size_t LORA_LAST_FRAME_HEX = 16;
+constexpr unsigned long LORA_MESHCORE_REPLY_MS = 2000UL;
 
 unsigned long last_send_ms = 0;
 unsigned long last_heartbeat_ms = 0;
@@ -249,6 +251,94 @@ bool writeToRadio(const uint8_t *frame, size_t frame_len, uint32_t dest)
 	return true;
 }
 
+MeshcoreRxParser meshcore_rx;
+
+void drainMeshcoreRx()
+{
+	while (Debug.structuredAvailable() > 0) {
+		const int raw = Debug.readStructured();
+		if (raw < 0) {
+			break;
+		}
+		meshcoreRxFeed(&meshcore_rx, static_cast<uint8_t>(raw));
+	}
+}
+
+bool waitMeshcoreReply()
+{
+	const unsigned long start = millis();
+	while (msSince(start) < LORA_MESHCORE_REPLY_MS) {
+		while (Debug.structuredAvailable() > 0) {
+			const int raw = Debug.readStructured();
+			if (raw < 0) {
+				break;
+			}
+			const size_t len = meshcoreRxFeed(&meshcore_rx, static_cast<uint8_t>(raw));
+			if (len == 0) {
+				continue;
+			}
+			uint8_t err_code = 0;
+			const MeshcoreReply reply = meshcoreClassifyReply(meshcore_rx.buf, len, &err_code);
+			if (reply == MESHCORE_REPLY_OK) {
+				return true;
+			}
+			if (reply == MESHCORE_REPLY_ERR) {
+				debug_outln_info(F("[LoRa UART] MeshCore radio refused frame, err="), String(err_code));
+				return false;
+			}
+		}
+		delay(5);
+	}
+	debug_outln_error(F("[LoRa UART] MeshCore radio did not answer: check Heltec companion UART build and wiring"));
+	return false;
+}
+
+bool writeMeshcoreFrame(const uint8_t *frame, size_t frame_len)
+{
+	uint8_t packet[MESHCORE_CHANNEL_DATA_PACKET_MAX];
+	const size_t n =
+	    meshcoreEncodeChannelDataPacket(MESHCORE_DEFAULT_CHANNEL_IDX, frame, frame_len, packet, sizeof(packet));
+	if (n == 0) {
+		debug_outln_error(F("[LoRa UART] MeshCore packet encode failed"));
+		return false;
+	}
+	drainMeshcoreRx();
+	if (!writeSerial(packet, n)) {
+		debug_outln_error(F("[LoRa UART] UART write failed"));
+		return false;
+	}
+	return waitMeshcoreReply();
+}
+
+/* Returns true when the whole envelope was accepted by the radio. */
+bool sendMeshcoreEnvelope(const uint8_t *envelope, size_t envelope_len)
+{
+	const uint8_t count = meshcoreFragmentCount(envelope_len);
+	if (count == 0) {
+		debug_outln_error(F("[LoRa UART] SignedEnvelope exceeds MeshCore v1 size (628 bytes)"));
+		return false;
+	}
+	uint8_t frame[MESHCORE_TRANSPORT_MTU];
+	if (count == 1) {
+		const size_t frame_len = meshcoreEncodeSingle(envelope, envelope_len, frame, sizeof(frame));
+		return frame_len != 0 && writeMeshcoreFrame(frame, frame_len);
+	}
+	uint8_t message_id[TRANSPORT_MESSAGE_ID_LEN];
+	if (!transportMessageId(envelope, envelope_len, message_id)) {
+		debug_outln_error(F("[LoRa UART] message_id failed"));
+		return false;
+	}
+	for (uint8_t i = 0; i < count; ++i) {
+		const size_t frame_len =
+		    meshcoreEncodeFragment(envelope, envelope_len, message_id, i, count, frame, sizeof(frame));
+		if (frame_len == 0 || !writeMeshcoreFrame(frame, frame_len)) {
+			debug_outln_error(F("[LoRa UART] MeshCore fragment send failed"));
+			return false;
+		}
+	}
+	return true;
+}
+
 } // namespace
 
 void setupLoRaUart()
@@ -258,6 +348,16 @@ void setupLoRaUart()
 	}
 	Debug.beginStructuredOutput(LORA_UART_BAUD, LORA_UART_RX_PIN, LORA_UART_TX_PIN);
 	uart_ready = true;
+	meshcoreRxReset(&meshcore_rx);
+	if (cfg::lora_meshcore) {
+#if defined(ALTRUIST_BUILD_DEBUG)
+		Serial.printf("[LoRa UART] MeshCore channel slot %u data_type 0x%04X TX=GPIO%d RX=GPIO%d baud=%d interval=%lus\r\n",
+			      static_cast<unsigned int>(MESHCORE_DEFAULT_CHANNEL_IDX),
+			      static_cast<unsigned int>(MESHCORE_DATA_TYPE), LORA_UART_TX_PIN, LORA_UART_RX_PIN, LORA_UART_BAUD,
+			      static_cast<unsigned long>(cfg::lora_uart_sending_intervall_ms) / 1000UL);
+#endif
+		return;
+	}
 #if defined(ALTRUIST_BUILD_DEBUG)
 	Serial.printf(
 	    "[LoRa UART] unicast proto port=%u TX=GPIO%d RX=GPIO%d baud=%d interval=%lus\r\n",
@@ -276,8 +376,10 @@ void sendLoRaTelemetryIfDue(JsonDocument &data, Robonomics *robonomics)
 		return;
 	}
 
-	maintainSession();
-	maybeHeartbeat();
+	if (!cfg::lora_meshcore) {
+		maintainSession();
+		maybeHeartbeat();
+	}
 
 	const unsigned long interval =
 	    cfg::lora_uart_sending_intervall_ms < LORA_UART_MIN_INTERVAL_MS
@@ -288,7 +390,7 @@ void sendLoRaTelemetryIfDue(JsonDocument &data, Robonomics *robonomics)
 	}
 
 	uint32_t dest = 0;
-	if (!parseDestNode(&dest)) {
+	if (!cfg::lora_meshcore && !parseDestNode(&dest)) {
 		debug_outln_info(F("[LoRa UART] dest unset; skip (unicast protobuf only, no channel spam)"));
 		last_send_ms = millis();
 		return;
@@ -304,6 +406,22 @@ void sendLoRaTelemetryIfDue(JsonDocument &data, Robonomics *robonomics)
 			return;
 		}
 		last_send_ms = millis();
+		return;
+	}
+
+	if (cfg::lora_meshcore) {
+		/* A failed send waits for the next interval: retrying every loop would block it on the reply timeout. */
+		const bool sent = sendMeshcoreEnvelope(envelope, envelope_len);
+		last_send_ms = millis();
+		if (!sent) {
+			return;
+		}
+#if defined(ALTRUIST_BUILD_DEBUG)
+		Serial.printf("[LoRa UART] MeshCore SignedEnvelope bytes=%u fragments=%u slot=%u\r\n",
+			      static_cast<unsigned int>(envelope_len),
+			      static_cast<unsigned int>(meshcoreFragmentCount(envelope_len)),
+			      static_cast<unsigned int>(MESHCORE_DEFAULT_CHANNEL_IDX));
+#endif
 		return;
 	}
 
