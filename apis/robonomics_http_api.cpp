@@ -442,7 +442,8 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	const bool can_proto = protoProtocolEnabled();
 	String proto_host_override = String(cfg::robonomics_proto_connectivity_host);
 	proto_host_override.trim();
-	if (can_proto && cfg::map_send_proto && proto_host_override.length() == 0)
+	const bool built_in_proto = proto_host_override.length() == 0;
+	if (can_proto && cfg::map_send_proto && built_in_proto)
 	{
 		proto_host_override = builtInProtoHost(current_reg);
 		proto_host_override.trim();
@@ -456,6 +457,14 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 		debug_outln_verbose(F("[Map] Skipping send: no enabled format"));
 		is_ok = true;
 		return;
+	}
+
+	// Only for the built-in ingest and only with JSON on: a custom URL is someone testing their own
+	// server, and without JSON the pause would leave the device with no way to the map.
+	if (want_proto && want_csv && built_in_proto && proto_refusal_pause.isPaused(millis()))
+	{
+		debug_outln_verbose(F("[Map] Proto paused after 403, sending JSON only"));
+		want_proto = false;
 	}
 
 	if (want_proto)
@@ -483,7 +492,16 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	if (want_proto && proto_host_override.length() > 0)
 	{
 		is_ok = false;
-		POSTRequest(proto_envelope, proto_len, proto_host_override);
+		last_proto_http_code = 0;
+		if (built_in_proto)
+		{
+			postToDefaultIngest(proto_envelope, proto_len, proto_host_override);
+			proto_refusal_pause.onResponse(last_proto_http_code, millis());
+		}
+		else
+		{
+			POSTRequest(proto_envelope, proto_len, proto_host_override);
+		}
 		any_ok = is_ok;
 		if (any_ok)
 		{
@@ -708,6 +726,25 @@ void RobonomicsHTTPAPI::POSTRequest(const String &data, const String &host)
 	}
 }
 
+void RobonomicsHTTPAPI::postToDefaultIngest(const uint8_t *data, size_t len, const String &https_url)
+{
+	if (!proto_https_fallback.useHttp(millis()))
+	{
+		POSTRequest(data, len, https_url);
+		// Only "no connection": a failed TLS handshake ends up here too. After any later error
+		// ingest may already have the reading, so it must not be sent twice.
+		if (last_proto_http_code != HTTPC_ERROR_CONNECTION_REFUSED)
+		{
+			return;
+		}
+		debug_outln_info(F("[Map] Proto HTTPS failed, trying HTTP"));
+	}
+	String http_url = https_url;
+	http_url.replace("https://", "http://");
+	POSTRequest(data, len, http_url);
+	proto_https_fallback.onHttpAnswer(last_proto_http_code, millis());
+}
+
 void RobonomicsHTTPAPI::POSTRequest(const uint8_t *data, size_t len, const String &host)
 {
 	if (!data || len == 0)
@@ -779,6 +816,7 @@ void RobonomicsHTTPAPI::POSTRequest(const uint8_t *data, size_t len, const Strin
 		_http.addHeader(F("Content-Type"), "application/protobuf");
 		_http.addHeader(F("X-Sensor"), String(F(SENSOR_BASENAME)) + esp_chipid);
 		result = _http.POST(const_cast<uint8_t *>(data), len);
+		last_proto_http_code = result;
 		if (result >= HTTP_CODE_OK && result <= HTTP_CODE_ALREADY_REPORTED)
 		{
 			logConnectivitySuccess(map_send_seq_active, MapRoute::Cps, target_log, result, current_reg);

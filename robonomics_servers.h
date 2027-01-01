@@ -7,7 +7,9 @@
 // Custom host / host pool in settings overrides this list.
 // OTA updates these compiled defaults; a filled config field is kept.
 
-#define ROBONOMICS_PROTO_CONNECTIVITY_HOST_STR "http://ingest.sensors.social/v1/telemetry"
+// https, not http: ingest itself answers http only with a redirect, so http works through an extra
+// proxy with a daily request limit. http stays as the fallback, see proto_https_fallback.h.
+#define ROBONOMICS_PROTO_CONNECTIVITY_HOST_STR "https://ingest.sensors.social/v1/telemetry"
 
 static const char* const HOST_ROBONOMICS[][2] PROGMEM = {
 	{"connectivity.robonomics.network", REGION_RU},

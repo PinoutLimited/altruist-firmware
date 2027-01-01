@@ -4,6 +4,11 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Improvements
+
+- **Protobuf ingest over HTTPS** — The default protobuf URL is `https://ingest.sensors.social/v1/telemetry` (was `http://`). The device checks the certificate chain and host name; the firmware now has the roots of all four authorities that can issue the site's certificate. If no HTTPS connection is possible, the reading goes over HTTP, and the device stays on HTTP for an hour before it tries HTTPS again. A custom protobuf URL is kept and has no such fallback.
+- **Protobuf pause after refusals** — A device that is not registered in CPS gets 403 from the default ingest for every reading and then sends the same reading as JSON. After three 403 in a row it now sends JSON only for an hour and then tries protobuf again. A refused device makes about 26 protobuf requests a day instead of 2,880. Readings on the map do not change. A device that was accepted at least once since power-on is not paused. A reboot tries protobuf at once. A custom protobuf URL and devices with JSON turned off are not paused.
+
 ## [R_2026-12](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-12) — 2026-12-30
 
 ### Improvements
