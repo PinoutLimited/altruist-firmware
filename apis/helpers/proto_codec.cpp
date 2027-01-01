@@ -323,7 +323,8 @@ static ProtoBuildStatus fill_urban(const struct ProtoSample *s, core_v1_Message 
 		}
 		urban->private_items_count++;
 	}
-	if (urban->public_items_count == 0 && urban->private_items_count == 0) {
+	/* Coordinates alone are not a reading. */
+	if (urban->public_items_count == (s->has_gps ? 1 : 0) && urban->private_items_count == 0) {
 		return PROTO_BUILD_EMPTY;
 	}
 	return PROTO_BUILD_OK;
@@ -382,7 +383,8 @@ static ProtoBuildStatus fill_insight(const struct ProtoSample *s, core_v1_Messag
 		}
 		insight->private_items_count++;
 	}
-	if (insight->public_items_count == 0 && insight->private_items_count == 0) {
+	/* Coordinates alone are not a reading. */
+	if (insight->public_items_count == (s->has_gps ? 1 : 0) && insight->private_items_count == 0) {
 		return PROTO_BUILD_EMPTY;
 	}
 	return PROTO_BUILD_OK;

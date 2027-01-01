@@ -401,7 +401,7 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 {
 	if (!cfgMapPublishEnabled())
 	{
-		debug_outln_verbose(F("[Map] Skipping send: publishing off"));
+		debug_outln_verbose(F("[Map] Skipping send: publishing off or nothing ticked"));
 		is_ok = true;
 		return;
 	}
@@ -502,6 +502,18 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	{
 		logConnectivityFailure(map_send_seq_active, MapRoute::Legacy, F("encryption_failed"));
 		debug_outln_error(F("[Map] Payload encryption failed"));
+		want_csv = false;
+		if (!want_proto)
+		{
+			is_ok = false;
+			return;
+		}
+	}
+	if (want_csv && data_to_send.length() == 0)
+	{
+		// Nodes reject a message without readings, so do not send it. Still a failure: boxes are
+		// ticked, but the sensors gave nothing.
+		logConnectivityFailure(map_send_seq_active, MapRoute::Legacy, F("no_readings"));
 		want_csv = false;
 		if (!want_proto)
 		{
@@ -624,7 +636,9 @@ bool RobonomicsHTTPAPI::formatDataToSend(String &data_to_send, JsonDocument &dat
 	}
 	if (datalog_data.length() == 0)
 	{
-		debug_outln_error(F("[Map] WARNING: sensor data string is empty (all sharing disabled or no sensor data?)"));
+		debug_outln_error(F("[Map] No readings to send"));
+		data_to_send = "";
+		return true;
 	}
 	String signature;
 	addTimeAndSign(datalog_data, signature, robonomics);

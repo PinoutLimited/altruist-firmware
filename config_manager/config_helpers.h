@@ -40,9 +40,11 @@ const char *cfgPressureDisplayUnit();
 float pressurePaToDisplay(float pa);
 /** Convert an internal mmHg value (e-ink / graph CSV) to the configured display unit. */
 float pressureMmHgToDisplay(float mmhg);
-/** True when Settings → Publish to Map has CSV and/or protobuf checked. */
+/** True when at least one reading of this device is ticked in Settings → Publish to Map. */
+bool cfgMapSharesAnything();
+/** True when a send format (CSV and/or protobuf) is checked and there is something to share. */
 inline bool cfgMapPublishEnabled() {
-	return cfg::map_send_csv || cfg::map_send_proto;
+	return (cfg::map_send_csv || cfg::map_send_proto) && cfgMapSharesAnything();
 }
 /** True when Settings → temperature unit is °F (default is °C). */
 bool cfgTempDisplayFahrenheit();

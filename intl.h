@@ -814,6 +814,9 @@
 #ifndef INTL_PANEL_TITLE_LEDS
 #define INTL_PANEL_TITLE_LEDS "LEDs"
 #endif
+#ifndef INTL_DATA_SHARING_NONE
+#define INTL_DATA_SHARING_NONE "Nothing is ticked, so this device sends nothing to the map and is not shown there."
+#endif
 #ifndef INTL_LEDS_MODE_GROUP
 #define INTL_LEDS_MODE_GROUP "LED mode"
 #endif
