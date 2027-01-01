@@ -4,6 +4,10 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- **Insight LED alerts at night** — In **Alerts** the strip now stays dark from "Turn off at" to "Turn back on at", as in **Always on**; before, high CO₂ lit it at night. The two hour fields are shown for both modes. Defaults are unchanged (off at 0, on at 6), so after the update Alerts are dark from midnight to 06:00 unless the hours are changed; the same hour in both fields keeps alerts on overnight.
+
 ## [R_2026-12](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-12) — 2026-12-30
 
 ### Improvements

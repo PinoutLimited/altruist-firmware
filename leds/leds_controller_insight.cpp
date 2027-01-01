@@ -157,6 +157,14 @@ void LedControllerInsight::process() {
     }
 
     if (cfg::leds_mode == LEDS_MODE_ALERTS) {
+        // Same night hours as Always on. The reset makes a still active alert light up again right
+        // when the night ends.
+        if (_isNightTime()) {
+            alert_mode_seen = 255;
+            _resetAlertRuntime();
+            _clearStripIdle();
+            return;
+        }
         _processAlerts();
         return;
     }
@@ -1039,8 +1047,11 @@ uint8_t LedControllerInsight::_calculateTimeBrightness() {
 
 // Check if it's night time (complete LED turn-off period)
 bool LedControllerInsight::_isNightTime() {
+    // Not getLocalTime(): until the first time sync it waits 5 s, and process() calls this several
+    // times a second while holding the display lock.
+    const time_t now = time(nullptr);
     struct tm timeinfo;
-    if (!getLocalTime(&timeinfo)) {
+    if (!localtime_r(&now, &timeinfo) || timeinfo.tm_year <= (2016 - 1900)) {
         // If we can't get time, don't turn off LEDs for safety
         return false;
     }
