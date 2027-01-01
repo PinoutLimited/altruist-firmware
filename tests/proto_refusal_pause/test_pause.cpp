@@ -56,8 +56,13 @@ int main(void)
 	expect(p.isPaused(100001 + HOUR), "one refusal after the pause starts the next one");
 	p.onResponse(200, 100000 + 2 * HOUR);
 	expect(!p.isPaused(100001 + 2 * HOUR), "accepted device stays on protobuf");
-	p.onResponse(403, 100002 + 2 * HOUR);
-	expect(!p.isPaused(100003 + 2 * HOUR), "success clears the count");
+
+	ProtoRefusalPause registered;
+	registered.onResponse(200, 1000);
+	for (uint32_t t = 31000; t < 10 * 60000; t += 30000) {
+		registered.onResponse(403, t);
+	}
+	expect(!registered.isPaused(10 * 60000), "a device accepted since power-on is never paused");
 
 	ProtoRefusalPause mixed;
 	mixed.onResponse(403, 1000);
