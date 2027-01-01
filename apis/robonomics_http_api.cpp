@@ -493,12 +493,16 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	{
 		is_ok = false;
 		last_proto_http_code = 0;
-		POSTRequest(proto_envelope, proto_len, proto_host_override);
-		any_ok = is_ok;
 		if (built_in_proto)
 		{
+			postToDefaultIngest(proto_envelope, proto_len, proto_host_override);
 			proto_refusal_pause.onResponse(last_proto_http_code, millis());
 		}
+		else
+		{
+			POSTRequest(proto_envelope, proto_len, proto_host_override);
+		}
+		any_ok = is_ok;
 		if (any_ok)
 		{
 			/* Both checkboxes: JSON is backup only. Proto success skips :65/. */
@@ -719,6 +723,29 @@ void RobonomicsHTTPAPI::POSTRequest(const String &data, const String &host)
 		logConnectivityFailure(map_send_seq_active, MapRoute::Legacy, F("http_begin_failed"), s_Host, result);
 		debug_outln_verbose(F("[Map] FAILED: could not begin HTTP connection"));
 		debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] Host: ") + s_Host);
+	}
+}
+
+void RobonomicsHTTPAPI::postToDefaultIngest(const uint8_t *data, size_t len, const String &https_url)
+{
+	const bool try_https = !proto_https_fallback.useHttp(millis());
+	if (try_https)
+	{
+		POSTRequest(data, len, https_url);
+		// Only "no connection": a failed TLS handshake ends up here too. After any later error
+		// ingest may already have the reading, so it must not be sent twice.
+		if (last_proto_http_code != HTTPC_ERROR_CONNECTION_REFUSED)
+		{
+			return;
+		}
+		debug_outln_info(F("[Map] Proto HTTPS failed, trying HTTP"));
+	}
+	String http_url = https_url;
+	http_url.replace("https://", "http://");
+	POSTRequest(data, len, http_url);
+	if (try_https)
+	{
+		proto_https_fallback.onHttpAfterHttpsFailed(last_proto_http_code, millis());
 	}
 }
 

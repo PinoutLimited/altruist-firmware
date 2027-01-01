@@ -5,6 +5,7 @@
 #include "WiFiClient.h"
 #include "HTTPClient.h"
 #include "../robonomics_servers.h"
+#include "helpers/proto_https_fallback.h"
 #include "helpers/proto_refusal_pause.h"
 #include <Robonomics.h>
 
@@ -32,11 +33,13 @@ private:
     uint32_t map_send_seq = 0;
     uint32_t map_send_seq_active = 0;
     ProtoRefusalPause proto_refusal_pause;
+    ProtoHttpsFallback proto_https_fallback;
     int last_proto_http_code = 0;
     Robonomics* robonomics;
     void _send(JsonDocument &data) override;
     void POSTRequest(const String& data, const String& host);
     void POSTRequest(const uint8_t *data, size_t len, const String &host);
+    void postToDefaultIngest(const uint8_t *data, size_t len, const String &https_url);
     int chooseRobonomicsServer(bool onlyGlobal);
     int chooseRobonomicsServerFromPool(const String& pool);
     static int parseHostPool(const String& pool, String* out_hosts, int max_hosts);
