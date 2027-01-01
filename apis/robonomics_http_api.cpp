@@ -442,7 +442,8 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	const bool can_proto = protoProtocolEnabled();
 	String proto_host_override = String(cfg::robonomics_proto_connectivity_host);
 	proto_host_override.trim();
-	if (can_proto && cfg::map_send_proto && proto_host_override.length() == 0)
+	const bool built_in_proto = proto_host_override.length() == 0;
+	if (can_proto && cfg::map_send_proto && built_in_proto)
 	{
 		proto_host_override = builtInProtoHost(current_reg);
 		proto_host_override.trim();
@@ -456,6 +457,14 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 		debug_outln_verbose(F("[Map] Skipping send: no enabled format"));
 		is_ok = true;
 		return;
+	}
+
+	// Only for the built-in ingest and only with JSON on: a custom URL is someone testing their own
+	// server, and without JSON the pause would leave the device with no way to the map.
+	if (want_proto && want_csv && built_in_proto && proto_refusal_pause.isPaused(millis()))
+	{
+		debug_outln_verbose(F("[Map] Proto paused after 403, sending JSON only"));
+		want_proto = false;
 	}
 
 	if (want_proto)
@@ -483,8 +492,13 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	if (want_proto && proto_host_override.length() > 0)
 	{
 		is_ok = false;
+		last_proto_http_code = 0;
 		POSTRequest(proto_envelope, proto_len, proto_host_override);
 		any_ok = is_ok;
+		if (built_in_proto)
+		{
+			proto_refusal_pause.onResponse(last_proto_http_code, millis());
+		}
 		if (any_ok)
 		{
 			/* Both checkboxes: JSON is backup only. Proto success skips :65/. */
@@ -779,6 +793,7 @@ void RobonomicsHTTPAPI::POSTRequest(const uint8_t *data, size_t len, const Strin
 		_http.addHeader(F("Content-Type"), "application/protobuf");
 		_http.addHeader(F("X-Sensor"), String(F(SENSOR_BASENAME)) + esp_chipid);
 		result = _http.POST(const_cast<uint8_t *>(data), len);
+		last_proto_http_code = result;
 		if (result >= HTTP_CODE_OK && result <= HTTP_CODE_ALREADY_REPORTED)
 		{
 			logConnectivitySuccess(map_send_seq_active, MapRoute::Cps, target_log, result, current_reg);

@@ -5,6 +5,7 @@
 #include "WiFiClient.h"
 #include "HTTPClient.h"
 #include "../robonomics_servers.h"
+#include "helpers/proto_refusal_pause.h"
 #include <Robonomics.h>
 
 static const char URL_ROBONOMICS[] PROGMEM = "/";
@@ -30,6 +31,8 @@ private:
     String connectivity_hosts_pool;
     uint32_t map_send_seq = 0;
     uint32_t map_send_seq_active = 0;
+    ProtoRefusalPause proto_refusal_pause;
+    int last_proto_http_code = 0;
     Robonomics* robonomics;
     void _send(JsonDocument &data) override;
     void POSTRequest(const String& data, const String& host);
