@@ -9,6 +9,9 @@
  *
  * After http has worked where https has not, http stays in use for an hour: a blocked handshake
  * takes up to 15 seconds and would otherwise hold the device on every send.
+ *
+ * For readings only. Anyone who can break TLS can force http, so firmware updates (#248) and
+ * /provision must never fall back like this.
  */
 class ProtoHttpsFallback {
 public:
