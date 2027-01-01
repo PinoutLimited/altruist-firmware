@@ -20,10 +20,13 @@ public:
 		return active_ && (now_ms - since_ms_) < kHttpMs;
 	}
 
-	/** Any HTTP status counts as an answer. No answer at all means the network is down, not https. */
+	/**
+	 * Only 2xx and 403 come from ingest itself. Any other code can come from the proxy in front of
+	 * it, for example when its daily limit is used up, and then https must be tried again at once.
+	 */
 	void onHttpAfterHttpsFailed(int http_code, uint32_t now_ms)
 	{
-		active_ = http_code > 0;
+		active_ = (http_code >= 200 && http_code < 300) || http_code == 403;
 		since_ms_ = now_ms;
 	}
 

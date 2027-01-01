@@ -27,7 +27,12 @@ int main(void)
 	expect(!f.useHttp(1000 + HOUR), "https is tried again after an hour");
 
 	f.onHttpAfterHttpsFailed(403, 5000);
-	expect(f.useHttp(6000), "a refusal is an answer too");
+	expect(f.useHttp(6000), "403 comes from ingest itself: stays on http");
+
+	f.onHttpAfterHttpsFailed(429, 5000);
+	expect(!f.useHttp(6000), "proxy limit used up: https is tried again next time");
+	f.onHttpAfterHttpsFailed(503, 5000);
+	expect(!f.useHttp(6000), "proxy error: https is tried again next time");
 
 	f.onHttpAfterHttpsFailed(200, 0xFFFFFF00u);
 	expect(f.useHttp(0x100u), "holds across the millis() wrap");
