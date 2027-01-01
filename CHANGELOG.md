@@ -4,6 +4,10 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- **Insight setup QR code can be scanned again** — Since R_2026-06.01 the hotspot name is 8 characters longer (`Altruist-insight-…`) and no longer fitted the QR code on the Wi-Fi Setup screen, so phones could not read it. The code now grows with the name and password. A hotspot password longer than about 30 characters no longer writes past the buffer on that screen, and `\ ; , : "` in the name or password are escaped.
+
 ## [R_2026-12](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-12) — 2026-12-30
 
 ### Improvements

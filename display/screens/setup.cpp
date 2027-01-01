@@ -5,6 +5,7 @@
 #include "main_screen.h"
 #include "../driver/EPD.h"
 #include "setup.h"
+#include "wifi_qr.h"
 #include "../utils.h"
 #include "display_common.h"
 #include "../../intl.h"
@@ -32,12 +33,13 @@ void showSetupPage(UBYTE *BlackImage) {
     Paint_DrawString_Display(title_x, title_y, title, &Font24, &font_24_cyrillic, &font_24_ascii, BLACK, WHITE);
 
     // QR code generation
-    uint8_t qrcodeData[qrcode_getBufferSize(3)];
-    char qr_data[100];
-    sprintf(qr_data, "WIFI:S:%s;T:WPA2;P:%s;;", cfg::fs_ssid, cfg::fs_pwd);
-    qrcode_initText(&qrcode, qrcodeData, QR_VERSION, ECC_LOW, qr_data);
+    char qr_data[WIFI_QR_TEXT_SIZE];
+    const uint8_t qr_version = wifiQrVersion(wifiQrText(cfg::fs_ssid, cfg::fs_pwd, qr_data, sizeof(qr_data)));
+    uint8_t qrcodeData[qrcode_getBufferSize(qr_version)];
+    qrcode_initText(&qrcode, qrcodeData, qr_version, ECC_LOW, qr_data);
 
-    int scale_factor = 4; // pixels per module
+    // Pixels per module. Above version 6 a scale of 4 would run into the text below.
+    int scale_factor = qr_version <= 6 ? 4 : 3;
     int quiet_zone = 3;
     int total_width = qrcode.size * scale_factor + 2 * quiet_zone;
     int total_height = qrcode.size * scale_factor + 2 * quiet_zone;
