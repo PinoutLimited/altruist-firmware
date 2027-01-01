@@ -19,23 +19,37 @@ int main(void)
 	ProtoHttpsFallback f;
 	expect(!f.useHttp(0), "starts with https");
 
-	f.onHttpAfterHttpsFailed(-1, 1000);
-	expect(!f.useHttp(2000), "network down: https is tried again next time");
+	const int no_answer[] = {-1, 429, 503};
+	for (int code : no_answer) {
+		f.onHttpAnswer(code, 1000);
+		expect(!f.useHttp(2000), "no answer from ingest: https on the next send");
+	}
 
-	f.onHttpAfterHttpsFailed(200, 1000);
+	f.onHttpAnswer(200, 1000);
 	expect(f.useHttp(1000 + HOUR - 1), "http worked: stays on http for an hour");
-	expect(!f.useHttp(1000 + HOUR), "https is tried again after an hour");
+	f.onHttpAnswer(200, 1000 + HOUR + 5000);
+	expect(!f.useHttp(1000 + HOUR + 30000), "a good answer does not extend the hour");
 
-	f.onHttpAfterHttpsFailed(403, 5000);
+	f.onHttpAnswer(403, 5000);
 	expect(f.useHttp(6000), "403 comes from ingest itself: stays on http");
 
-	f.onHttpAfterHttpsFailed(429, 5000);
-	expect(!f.useHttp(6000), "proxy limit used up: https is tried again next time");
-	f.onHttpAfterHttpsFailed(503, 5000);
-	expect(!f.useHttp(6000), "proxy error: https is tried again next time");
+	// The proxy limit runs out five minutes into the http hour while https works again.
+	ProtoHttpsFallback g;
+	g.onHttpAnswer(200, 0);
+	int refused = 0;
+	for (uint32_t t = 30000; t < HOUR; t += 30000) {
+		if (!g.useHttp(t)) {
+			continue;
+		}
+		const int code = t < 5 * 60000 ? 200 : 429;
+		refused += code != 200;
+		g.onHttpAnswer(code, t);
+	}
+	expect(refused == 1, "limit used up during the hour: one refusal, then https");
 
-	f.onHttpAfterHttpsFailed(200, 0xFFFFFF00u);
-	expect(f.useHttp(0x100u), "holds across the millis() wrap");
-	expect(!f.useHttp(0xFFFFFF00u + HOUR), "ends on time across the wrap");
+	ProtoHttpsFallback w;
+	w.onHttpAnswer(200, 0xFFFFFF00u);
+	expect(w.useHttp(0x100u), "holds across the millis() wrap");
+	expect(!w.useHttp(0xFFFFFF00u + HOUR), "ends on time across the wrap");
 	return g_failed;
 }

@@ -728,8 +728,7 @@ void RobonomicsHTTPAPI::POSTRequest(const String &data, const String &host)
 
 void RobonomicsHTTPAPI::postToDefaultIngest(const uint8_t *data, size_t len, const String &https_url)
 {
-	const bool try_https = !proto_https_fallback.useHttp(millis());
-	if (try_https)
+	if (!proto_https_fallback.useHttp(millis()))
 	{
 		POSTRequest(data, len, https_url);
 		// Only "no connection": a failed TLS handshake ends up here too. After any later error
@@ -743,10 +742,7 @@ void RobonomicsHTTPAPI::postToDefaultIngest(const uint8_t *data, size_t len, con
 	String http_url = https_url;
 	http_url.replace("https://", "http://");
 	POSTRequest(data, len, http_url);
-	if (try_https)
-	{
-		proto_https_fallback.onHttpAfterHttpsFailed(last_proto_http_code, millis());
-	}
+	proto_https_fallback.onHttpAnswer(last_proto_http_code, millis());
 }
 
 void RobonomicsHTTPAPI::POSTRequest(const uint8_t *data, size_t len, const String &host)
