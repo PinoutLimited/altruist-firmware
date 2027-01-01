@@ -73,7 +73,7 @@
     function syncLedsMode() {
       var mode = '2';
       ledsModeRadios.forEach(function(r) { if (r.checked) mode = r.value; });
-      toggleDisplay(byId('leds-always-options'), mode === '1');
+      toggleDisplay(byId('leds-night-options'), mode !== '0');
     }
     ledsModeRadios.forEach(function(r) { r.addEventListener('change', syncLedsMode); });
     syncLedsMode();

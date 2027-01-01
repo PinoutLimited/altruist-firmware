@@ -697,7 +697,7 @@ void webserver_config_send_body_get(WebServer &server, String& page_content, boo
 		}
 		page_content += F("<div class='form-fields-pack'>");
 		add_form_input(page_content, Config_leds_brightness, FPSTR(INTL_LEDS_BRIGHTNESS), 5);
-		page_content += F("</div><div id='leds-always-options'><div class='form-fields-pack'>");
+		page_content += F("</div><div id='leds-night-options'><div class='form-fields-pack'>");
 		add_form_input(page_content, Config_leds_off_hour, FPSTR(INTL_LEDS_OFF_HOUR), 2);
 		add_form_input(page_content, Config_leds_on_hour, FPSTR(INTL_LEDS_ON_HOUR), 2);
 		page_content += F("</div><p class='form-hint'>");

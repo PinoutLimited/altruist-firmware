@@ -476,10 +476,10 @@ const char INTL_LEDS_ON[] PROGMEM = "Включить светодиоды";
 #define INTL_LEDS_MODE_ALWAYS "Всегда"
 #define INTL_LEDS_MODE_ALWAYS_HINT "Радужные сегменты по датчикам. Ночное расписание работает как раньше."
 #define INTL_LEDS_MODE_ALERTS "Тревоги"
-#define INTL_LEDS_MODE_ALERTS_HINT "Горит только при грязном воздухе или высоком CO2: от янтарного к красному. CO2 пульсирует, PM с Urban — ровное свечение. Оба: вся лента по очереди, по 30 с. Ночью не гаснет."
+#define INTL_LEDS_MODE_ALERTS_HINT "Горит только при грязном воздухе или высоком CO2: от янтарного к красному. CO2 пульсирует, PM с Urban — ровное свечение. Оба: вся лента по очереди, по 30 с. В ночные часы, заданные ниже, не горит."
 const char INTL_LEDS_OFF_HOUR[] PROGMEM = "Выключать в (местный час)";
 const char INTL_LEDS_ON_HOUR[] PROGMEM = "Включать снова в (местный час)";
-const char INTL_LEDS_SCHEDULE_HINT[] PROGMEM = "Целые часы по местному времени устройства (0 = полночь, 23 = 23:00). За ~2 часа до выключения яркость плавно снижается. Одинаковые значения — без ночного выключения.";
+const char INTL_LEDS_SCHEDULE_HINT[] PROGMEM = "Целые часы по местному времени устройства (0 = полночь, 23 = 23:00). В режиме «Всегда» яркость плавно снижается за ~2 часа до выключения. Одинаковые значения — без ночного выключения.";
 const char INTL_SDS_MEAS_INTERVAL[] PROGMEM = "Интервал измерения SDS (с)";
 const char INTL_DATALOG_SENDING_INTERVAL[] PROGMEM = "Интервал отправки даталогов";
 const char INTL_DURATION_ROUTER_MODE[] PROGMEM = "Длительность режима маршрутизатора";

@@ -473,10 +473,10 @@ const char INTL_LEDS_ON[] PROGMEM = "Turn LEDs on";
 #define INTL_LEDS_MODE_ALWAYS "Always on"
 #define INTL_LEDS_MODE_ALWAYS_HINT "Rainbow segments for all sensors. Night schedule still applies."
 #define INTL_LEDS_MODE_ALERTS "Alerts"
-#define INTL_LEDS_MODE_ALERTS_HINT "Lights only when air or CO2 is high, amber to red. CO2 pulses; Urban PM is a steady glow. Both: the whole bar takes turns, 30 s each. Stays on at night."
+#define INTL_LEDS_MODE_ALERTS_HINT "Lights only when air or CO2 is high, amber to red. CO2 pulses; Urban PM is a steady glow. Both: the whole bar takes turns, 30 s each. Dark during the night hours below."
 const char INTL_LEDS_OFF_HOUR[] PROGMEM = "Turn off at (local hour)";
 const char INTL_LEDS_ON_HOUR[] PROGMEM = "Turn back on at (local hour)";
-const char INTL_LEDS_SCHEDULE_HINT[] PROGMEM = "Whole hours, local device time (0 = midnight, 23 = 11 PM). LEDs dim for about 2 hours before off. Set both to the same hour to keep LEDs on overnight.";
+const char INTL_LEDS_SCHEDULE_HINT[] PROGMEM = "Whole hours, local device time (0 = midnight, 23 = 11 PM). Always on dims for about 2 hours before off. Set both to the same hour to keep LEDs on overnight.";
 const char INTL_SDS_MEAS_INTERVAL[] PROGMEM = "SDS measure interval (sec)";
 const char INTL_DATALOG_SENDING_INTERVAL[] PROGMEM = "Datalog sending interval (sec)";
 const char INTL_DURATION_ROUTER_MODE[] PROGMEM = "Duration router mode";
