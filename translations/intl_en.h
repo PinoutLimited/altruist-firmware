@@ -412,6 +412,7 @@ const char INTL_BASICAUTH[] PROGMEM = "Authentication";
 #define INTL_PANEL_TITLE_INFLUX "Influx DB"
 #define INTL_PANEL_TITLE_DATA_SHARING "Publish to Map"
 #define INTL_DATA_SHARING_DISCLAIMER "By default, all sensor data is shared to the public sensors map. You can choose which data types to share below. Unshared data will still be displayed on your device screen and available locally."
+#define INTL_DATA_SHARING_NONE "Nothing is ticked, so this device sends nothing to the map and is not shown there."
 #define INTL_DATA_SHARING_ADDITIONAL "Additional sensors (optional)"
 #define INTL_PANEL_TITLE_DATA_ENCRYPT "Encrypt map values"
 #define INTL_DATA_ENCRYPT_DISCLAIMER "Optional. Selected metrics are sent encrypted for the device owner (CPS / AES-256-GCM). Log in as owner on sensors.map to view them."

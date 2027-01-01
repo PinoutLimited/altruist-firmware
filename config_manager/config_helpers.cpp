@@ -1053,6 +1053,19 @@ void applyConfiguredTimezone() {
 	tzset();
 }
 
+bool cfgMapSharesAnything() {
+	// Only the boxes this device shows: an Insight also stores share_pm = true, but never sends PM.
+	if (cfg::share_temperature || cfg::share_humidity || cfg::share_pressure) {
+		return true;
+	}
+#ifdef ALTRUIST_INSIGHT
+	return cfg::share_co2;
+#else
+	return cfg::share_pm || cfg::share_noise || cfg::share_co || cfg::share_radiation || cfg::share_o3 ||
+	       cfg::share_no2 || cfg::share_fast_aqi || cfg::share_epa_aqi;
+#endif
+}
+
 bool cfgPressureDisplayHpa() {
 	return strcasecmp(cfg::pressure_unit, PRESSURE_UNIT_HPA) == 0;
 }

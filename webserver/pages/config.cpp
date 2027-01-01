@@ -497,8 +497,11 @@ void webserver_config_send_body_get(WebServer &server, String& page_content, boo
 		"<div class='config-section__body'>"
 			"<p class='form-hint'>"
 				INTL_DATA_SHARING_DISCLAIMER
-			"</p>"
-			"<div class='checkbox-grid'>");
+			"</p>");
+	if (!cfgMapSharesAnything()) {
+		page_content += F("<p class='form-hint'><strong>" INTL_DATA_SHARING_NONE "</strong></p>");
+	}
+	page_content += F("<div class='checkbox-grid'>");
 
 	maybe_flush();
 

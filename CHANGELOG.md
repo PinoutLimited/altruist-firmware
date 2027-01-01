@@ -4,6 +4,10 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- **Map: no empty messages (#243)** — When every box in **Publish to Map** is unticked, the device no longer sends a signed message without readings (nodes rejected each one), nor a protobuf message with only its coordinates. The top bar and the status page show the map as **Off** instead of **Error**, and the settings page says that nothing is ticked. If boxes are ticked but the sensors give no readings, nothing is sent and the status stays **Error**.
+
 ## [R_2026-12](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-12) — 2026-12-30
 
 ### Improvements

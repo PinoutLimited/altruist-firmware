@@ -415,6 +415,7 @@ const char INTL_BASICAUTH[] PROGMEM = "Активировать аутентиф
 #define INTL_PANEL_TITLE_INFLUX "InfluxDB"
 #define INTL_PANEL_TITLE_DATA_SHARING "Публикация на карту"
 #define INTL_DATA_SHARING_DISCLAIMER "По умолчанию все данные датчиков отправляются на публичную карту. Вы можете выбрать, какие данные передавать. Остальные данные будут отображаться на экране устройства и доступны локально."
+#define INTL_DATA_SHARING_NONE "Ничего не отмечено: прибор ничего не отправляет на карту и на ней не виден."
 #define INTL_DATA_SHARING_ADDITIONAL "Доп. датчики (опционально)"
 #define INTL_PANEL_TITLE_DATA_ENCRYPT "Шифровать значения на карте"
 #define INTL_DATA_ENCRYPT_DISCLAIMER "По желанию. Выбранные показатели отправляются зашифрованными для владельца устройства (CPS / AES-256-GCM). Войдите как владелец на sensors.map, чтобы видеть их."
