@@ -23,11 +23,14 @@ jobs:
         run: bash tests/noise_meter/run.sh
       - name: Host tests for finding the owner's Renesas files (DIY build)
         run: python3 tests/diy_zmod4510/test_files.py
+      - name: Host tests for the files of a DIY release
+        run: python3 tests/diy_zmod4510/test_release.py
       - name: Host tests for proto HTTPS ingest host matching (#201)
         run: bash tests/proto_tls/run.sh
 
   stable-release:
-    if: github.ref_name == 'esp32'
+    # Not in the private copies of DIY owners: their Renesas files arrive there as a push to esp32.
+    if: github.ref_name == 'esp32' && github.repository == 'PinoutLimited/altruist-firmware'
     runs-on: ubuntu-24.04
 
     steps:
