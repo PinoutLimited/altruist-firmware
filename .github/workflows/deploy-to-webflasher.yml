@@ -1,0 +1,75 @@
+name: Publish Altruist Testing firmware
+
+# Every push to esp32-dev rebuilds the Testing firmware and publishes it to the
+# rolling pre-release tagged `testing`. The web installer
+# (PinoutLimited/webflasher) takes its Testing images from there; Stable comes
+# from the latest published release (push-binaries-to-release.yml).
+
+on:
+  push:
+    branches:
+      - esp32-dev
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: altruist-testing-publication
+  cancel-in-progress: false
+
+jobs:
+  publish-testing:
+    if: github.ref_name == 'esp32-dev'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout altruist-firmware
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build Testing firmware
+        env:
+          ALTRUIST_CHANNEL_TESTING: '1'
+          ALTRUIST_HEALTH_TELEMETRY: '1'
+          ALTRUIST_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          pio run -e esp32c3_urban_en -e esp32c3_urban_ru -e esp32c6_urban_en -e esp32c6_urban_ru -e esp32c6_inside_en -e esp32c6_inside_ru
+
+      - name: Write build info
+        run: python scripts/write_build_info.py --channel testing --commit "${{ github.sha }}" --out builds/build-info.json
+
+      - name: Publish to the testing pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          notes="Rolling Testing build from esp32-dev at ${SHA}. Replaced on every push; not for production devices."
+          if ! gh release view testing >/dev/null 2>&1; then
+            gh release create testing --prerelease --title "Testing build" --notes "$notes" --target "$SHA"
+          fi
+          gh release upload testing --clobber \
+            builds/latest32c*_testing.bin builds/latest32c*_testing.bin.md5 builds/latest32c*_testing.version \
+            builds/latest32c*_dev.bin builds/latest32c*_dev.bin.md5 builds/latest32c*_dev.version \
+            builds/build-info.json
+          # point the tag at the commit the images were built from
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/testing" -f sha="$SHA" -F force=true >/dev/null
+          gh release edit testing --prerelease --notes "$notes"
+
+      - name: Rebuild the web installer
+        env:
+          GH_TOKEN: ${{ secrets.WEBFLASHER_DISPATCH_TOKEN || secrets.GH_PAT }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "No WEBFLASHER_DISPATCH_TOKEN or GH_PAT; the installer picks the build up on its hourly run."
+            exit 0
+          fi
+          gh api repos/PinoutLimited/webflasher/dispatches -f event_type=altruist-firmware-published

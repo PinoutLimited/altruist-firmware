@@ -1,0 +1,138 @@
+name: Altruist Firmware Build
+
+on:
+  push:
+    branches:
+      - esp32
+      - esp32-dev
+  workflow_dispatch: {}
+
+jobs:
+  meshtastic-frame:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Host tests for Meshtastic Transport v1 frames
+        run: bash tests/meshtastic/run.sh
+      - name: Host tests for MeshCore Transport v1 frames
+        run: bash tests/meshcore/run.sh
+      - name: Host tests for BME680 gas flags (#194)
+        run: bash tests/bme680/run.sh
+      - name: Host tests for the Urban noise meter (A-weighting, signal check)
+        run: bash tests/noise_meter/run.sh
+      - name: Host tests for finding the owner's Renesas files (DIY build)
+        run: python3 tests/diy_zmod4510/test_files.py
+      - name: Host tests for the files of a DIY release
+        run: python3 tests/diy_zmod4510/test_release.py
+      - name: Host tests for proto HTTPS ingest host matching (#201)
+        run: bash tests/proto_tls/run.sh
+
+  stable-release:
+    if: github.ref_name == 'esp32'
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build Stable release firmware
+        env:
+          ALTRUIST_CHANNEL_TESTING: '0'
+          ALTRUIST_HEALTH_TELEMETRY: '1'
+          ALTRUIST_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          pio run \
+            -e esp32c3_urban_en \
+            -e esp32c3_urban_ru \
+            -e esp32c6_urban_en \
+            -e esp32c6_urban_ru \
+            -e esp32c6_inside_en \
+            -e esp32c6_inside_ru
+
+      - name: Upload Stable firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: altruist-firmware-stable
+          if-no-files-found: error
+          path: |
+            builds/latest32c3_en.bin*
+            builds/latest32c3_ru.bin*
+            builds/latest32c6urb_en.bin*
+            builds/latest32c6urb_ru.bin*
+            builds/latest32c6ins_en.bin*
+            builds/latest32c6ins_ru.bin*
+
+  testing-release:
+    if: github.ref_name == 'esp32-dev'
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build Testing release firmware
+        env:
+          ALTRUIST_CHANNEL_TESTING: '1'
+          ALTRUIST_HEALTH_TELEMETRY: '1'
+          ALTRUIST_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          pio run \
+            -e esp32c3_urban_en \
+            -e esp32c3_urban_ru \
+            -e esp32c6_urban_en \
+            -e esp32c6_urban_ru \
+            -e esp32c6_inside_en \
+            -e esp32c6_inside_ru
+
+      - name: Upload Testing firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: altruist-firmware-testing
+          if-no-files-found: error
+          path: builds/*_testing.bin*
+
+  debug-compile:
+    if: github.ref_name == 'esp32-dev'
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Compile technical Debug firmware
+        env:
+          ALTRUIST_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          pio run \
+            -e esp32c6_urban_en_debug \
+            -e esp32c6_urban_ru_debug \
+            -e esp32c6_inside_en_debug \
+            -e esp32c6_inside_ru_debug
