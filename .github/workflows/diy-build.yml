@@ -67,6 +67,12 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "TARGET=$target" >> "$GITHUB_ENV"
 
+      # The ESP32 tools do not fit next to the software installed on the runner: without this the build stops with "No space left on device".
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
