@@ -58,7 +58,7 @@ jobs:
             exit 1
           fi
           if [[ ! -d copy/vendor/renesas-zmod4510 ]]; then
-            echo "::error title=No Renesas files::Put the unpacked ZMOD4510 package into vendor/renesas-zmod4510/ of this repository."
+            echo "::error title=No Renesas files::Commit the unpacked ZMOD4510 package to vendor/renesas-zmod4510/ of this repository (Add file, Upload files)."
             exit 1
           fi
           mkdir -p firmware/vendor

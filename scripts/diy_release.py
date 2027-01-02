@@ -32,6 +32,7 @@ def flash_files(metadata, environment):
 
 
 def notes(files, version):
+    # write_flash, not write-flash: esptool 4, which an older Python gets, knows only the underscore; 5 takes both.
     command = " ".join(f"{offset:#x} {path.name}" for offset, path in files)
     return f"""Altruist {version} for an Urban with ESP32-C6 and your own ZMOD4510.
 
@@ -41,7 +42,7 @@ To flash: download the `.bin` files into one folder, connect the device by USB a
 
 ```
 pip install esptool
-python3 -m esptool --chip esp32c6 write-flash {command}
+python3 -m esptool --chip esp32c6 write_flash {command}
 ```
 
 Do not erase the flash: the settings and the key of the device stay as they are only without erasing.

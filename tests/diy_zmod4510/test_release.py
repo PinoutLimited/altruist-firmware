@@ -33,7 +33,7 @@ class DiyRelease(unittest.TestCase):
             images = [("0xe000", "/core/boot_app0.bin"), ("0x8000", str(table)), ("0x0000", "/b/bootloader.bin")]
             metadata = {"x": {"prog_path": "/b/firmware.elf", "extra": {"flash_images": [{"offset": o, "path": p} for o, p in images]}}}
             text = notes(flash_files(metadata, "x"), "v1")
-        self.assertIn("write-flash 0x0 bootloader.bin 0x8000 partitions.bin 0xe000 boot_app0.bin 0x20000 firmware.bin\n", text)
+        self.assertIn("write_flash 0x0 bootloader.bin 0x8000 partitions.bin 0xe000 boot_app0.bin 0x20000 firmware.bin\n", text)
 
 
 if __name__ == "__main__":

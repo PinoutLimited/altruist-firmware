@@ -184,9 +184,11 @@ you build this one yourself.
 3. Connect the device by USB and run
    `pio run -e esp32c6_urban_en_diy --target upload` (`_ru_diy` for Russian).
 
-To build without PlatformIO on your computer, do steps 1 and 2, then open *Actions* in your
-private copy, choose *DIY firmware with my own ZMOD4510* and press *Run workflow*. About ten
-minutes later a new release of your copy holds the files and the command that flashes them.
+To build without PlatformIO on your computer, do step 1 and unpack the package from step 2.
+Put its files into `vendor/renesas-zmod4510/` of your private copy on GitHub (*Add file*,
+*Upload files*, *Commit changes*): the build there sees only committed files. Then open *Actions*,
+choose *DIY firmware with my own ZMOD4510* and press *Run workflow*. About ten minutes later
+a new release of your copy holds the files and the command that flashes them.
 The workflow takes the code of the chosen version from here, so your copy needs no updates.
 It refuses to run in a repository that is not private.
 

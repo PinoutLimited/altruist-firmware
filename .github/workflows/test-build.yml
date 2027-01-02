@@ -29,7 +29,8 @@ jobs:
         run: bash tests/proto_tls/run.sh
 
   stable-release:
-    if: github.ref_name == 'esp32'
+    # Not in the private copies of DIY owners: their Renesas files arrive there as a push to esp32.
+    if: github.ref_name == 'esp32' && github.repository == 'PinoutLimited/altruist-firmware'
     runs-on: ubuntu-24.04
 
     steps:
