@@ -184,6 +184,7 @@ const char INTL_INSIGHT_STANDALONE[] PROGMEM = "Insight standalone";
 #define INTL_GUEST_WWW_PWD_HINT "Required to export the owner key, download or restore a backup with secrets, and install a device key. Ordinary hub pages stay open."
 #define INTL_GUEST_SETUP_PASSWORD_ERROR "Both passwords must be at least 8 characters. The hotspot password cannot be the factory default."
 #define INTL_FS_PWD_HINT "Password for the device configuration hotspot, not home Wi-Fi."
+#define INTL_LABEL_PASSWORD_HINT "Now it is the password printed on the label of the device."
 #define INTL_WWW_PASSWORD_HINT "Needed for owner key and backup even if page login is off. Default user name is admin."
 #define INTL_WWW_PASSWORD_SET_HINT "Password is set (dots). Leave blank to keep it. Needed for backup even if page login is off. User name is admin unless you changed it."
 #define INTL_DEVICE_BACKUP_BAD_PASSWORD "Wrong Web UI password."

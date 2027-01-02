@@ -74,6 +74,8 @@ void append_guest_setup_passwords_card(String& page_content, const String& ip, c
                                        bool show_error);
 /** Countdown hint + Finish setup button (POST /finish_setup) for guest success pages. */
 void append_guest_success_restart_ui(String& page_content);
+/** Tells where to find the password when `password` is the one from the label. */
+void append_label_password_hint(String& page_content, const char* password);
 /** Restore-from-backup form (Advanced + guest Wi‑Fi setup). guest_mode uses a visible file input (iOS-safe). */
 void append_device_backup_restore_form(String& page_content, const __FlashStringHelper* hint = nullptr, bool guest_mode = false);
 /** Yellow notice + link to Local → Authentication when the Web UI password is still empty. */

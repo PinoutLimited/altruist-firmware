@@ -4,6 +4,16 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Features
+
+- **Label password** — A device can carry its own password, written over USB at assembly and printed on its label. It opens the setup hotspot and the Web UI until the owner sets another one, and works again after a factory reset. Setup then skips the "Device passwords" step. Settings and Backup say when the password is the one from the label. It is not saved in backups. Devices without a label password work as before. `scripts/write_factory_password.py` writes it.
+
+### Bug Fixes
+
+- **Hotspot password is no longer written to the log** — The setup portal printed it twice, and the log is what owners send to support.
+- **Insight button reset clears the owner's hotspot password** — It stayed in memory and was saved again at the next setup.
+- **USB setup commands** — A frame longer than the buffer is dropped instead of being written past its end.
+
 ## [R_2026-12](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-12) — 2026-12-30
 
 ### Improvements

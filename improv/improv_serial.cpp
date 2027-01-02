@@ -2,6 +2,7 @@
 #include "../defines.h"
 #include "../utils.h"
 #include "../wifi_manager.h"
+#include "../config_manager/factory_password.h"
 #include <WiFi.h>
 #include <cstring>
 
@@ -21,6 +22,7 @@
 #define IMPROV_CMD_DEVICE_NAME 0x06
 #define IMPROV_CMD_BAD_CHECKSUM 0xFF
 #define IMPROV_CMD_CUSTOM_RWS_OWNER 0x80
+#define IMPROV_CMD_CUSTOM_FACTORY_PASSWORD 0x81
 
 #define IMPROV_STATE_STOPPED 0x00
 #define IMPROV_STATE_AWAITING_AUTH 0x01
@@ -129,6 +131,15 @@ void improv_send_response(const std::vector<String>& datum) {
     improv_send_rpc_response(IMPROV_CMD_WIFI_SETTINGS, datum);
 }
 
+/** Payload with one string: [command][payload length][string length][string]. */
+static bool improv_read_string(const uint8_t* data, size_t len, String& out) {
+    if (len < 3 || (size_t)(2 + data[1]) > len || data[2] + 1 > data[1]) {
+        return false;
+    }
+    out = String((const char*)(data + 3), data[2]);
+    return true;
+}
+
 static void improv_handle_rpc(const uint8_t* data, size_t len) {
     if (len < 1) {
         improv_send_error(IMPROV_ERROR_INVALID_RPC);
@@ -214,26 +225,32 @@ static void improv_handle_rpc(const uint8_t* data, size_t len) {
             improv_set_state(IMPROV_STATE_AUTHORIZED);
         }
     } else if (cmd == IMPROV_CMD_CUSTOM_RWS_OWNER) {
-        if (len < 2) {
+        String rws_owner;
+        if (!improv_read_string(data, len, rws_owner)) {
             improv_send_error(IMPROV_ERROR_INVALID_RPC);
             return;
         }
-        uint8_t payload_len = data[1];
-        if ((size_t)(2 + payload_len) > len) {
-            improv_send_error(IMPROV_ERROR_INVALID_RPC);
-            return;
-        }
-        uint8_t owner_len = data[2];
-        if ((size_t)(3 + owner_len) > 2 + payload_len) {
-            improv_send_error(IMPROV_ERROR_INVALID_RPC);
-            return;
-        }
-        String rws_owner((const char*)(data + 3), owner_len);
 
         if (s_rws_owner_cb) {
             s_rws_owner_cb(rws_owner);
         }
         improv_send_rpc_response(IMPROV_CMD_CUSTOM_RWS_OWNER, std::vector<String>());
+    } else if (cmd == IMPROV_CMD_CUSTOM_FACTORY_PASSWORD) {
+        String password;
+        if (!improv_read_string(data, len, password) || !factoryPasswordValid(password.c_str())) {
+            improv_send_error(IMPROV_ERROR_INVALID_RPC);
+            return;
+        }
+        const bool changed = password != factoryPassword();
+        if (changed && !factoryPasswordSave(password.c_str())) {
+            improv_send_error(IMPROV_ERROR_UNKNOWN);
+            return;
+        }
+        // The reply is what NVS holds. Sent again after the restart, the same command confirms it without writing.
+        improv_send_rpc_response(IMPROV_CMD_CUSTOM_FACTORY_PASSWORD, {String(factoryPassword())});
+        if (changed) {
+            wifiRequestImprovProvisionRestart();
+        }
     } else {
         improv_send_error(IMPROV_ERROR_UNKNOWN_RPC);
     }
@@ -277,6 +294,10 @@ void improv_serial_loop() {
         uint8_t type = s_improv_buf[7];
         uint8_t data_len = s_improv_buf[8];
 
+        if (s_improv_pos >= 9 && (size_t)data_len + 10 > sizeof(s_improv_buf)) {
+            s_improv_pos = 0;
+            continue;
+        }
         if (s_improv_pos < 9 + data_len + 1) continue;
 
         uint8_t checksum = 0;

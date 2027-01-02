@@ -1,0 +1,6 @@
+#pragma once
+#define FS_PWD "123456789"
+#define SETUP_PASSWORD_MIN_LEN 8
+#define SETUP_AP_PASSWORD_MAX_LEN 63
+#define LEN_CFG_PASSWORD 65
+#define SOFTWARE_VERSION_STR "test"
