@@ -1,0 +1,91 @@
+name: DIY firmware with my own ZMOD4510
+
+# For the owner of an Urban C6 with their own Renesas files. Runs by hand in the owner's PRIVATE copy of this
+# repository, builds the DIY firmware and attaches it to a release of that copy. Steps: README, "DIY build with a ZMOD4510".
+# The firmware contains the Renesas library, which must not be published, so in any other repository the run stops first.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Firmware version: latest, or a tag or branch of PinoutLimited/altruist-firmware"
+        required: true
+        default: latest
+      language:
+        description: "Language of the device page"
+        type: choice
+        options: [en, ru]
+        default: en
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM: PinoutLimited/altruist-firmware
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Stop unless this repository is private
+        run: |
+          visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+          if [[ "$visibility" != private ]]; then
+            echo "::error title=This repository is $visibility::The firmware would contain the Renesas library, and its licence does not allow publishing it. Make a private copy as the README says and run this there."
+            exit 1
+          fi
+
+      - name: Get the Renesas files of this copy
+        uses: actions/checkout@v4
+        with:
+          path: copy
+          sparse-checkout: vendor/renesas-zmod4510
+
+      # The code comes from upstream, so the copy never has to be synchronised: a new version is a new run.
+      - name: Get the firmware
+        env:
+          VERSION: ${{ inputs.version }}
+          LANGUAGE: ${{ inputs.language }}
+        run: |
+          if [[ "$VERSION" == latest ]]; then
+            VERSION=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
+          fi
+          git clone --quiet --depth 1 --branch "$VERSION" "https://github.com/$UPSTREAM" firmware
+          target="esp32c6_urban_${LANGUAGE}_diy"
+          if ! grep -qF "[env:$target]" firmware/platformio.ini; then
+            echo "::error title=No DIY build in $VERSION::Choose a newer version."
+            exit 1
+          fi
+          if [[ ! -d copy/vendor/renesas-zmod4510 ]]; then
+            echo "::error title=No Renesas files::Put the unpacked ZMOD4510 package into vendor/renesas-zmod4510/ of this repository."
+            exit 1
+          fi
+          mkdir -p firmware/vendor
+          cp -R copy/vendor/renesas-zmod4510 firmware/vendor/
+          python3 firmware/scripts/renesas_zmod4510.py
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TARGET=$target" >> "$GITHUB_ENV"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build
+        working-directory: firmware
+        run: |
+          pio project metadata -e "$TARGET" --json-output --json-output-path metadata.json > /dev/null
+          pio run -e "$TARGET"
+          python3 scripts/diy_release.py metadata.json "$TARGET" "$VERSION" out
+
+      - name: Attach the firmware to a release of this copy
+        working-directory: firmware
+        run: |
+          # Asked again: the build takes minutes, and a public release cannot be taken back.
+          [[ $(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility) == private ]]
+          gh release create "diy-$GITHUB_RUN_NUMBER" out/*.bin out/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --title "$VERSION for my ZMOD4510, ${TARGET#esp32c6_urban_}" --notes-file out/notes.md
