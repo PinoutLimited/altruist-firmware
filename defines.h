@@ -56,7 +56,10 @@ void firmwareBlockingYieldHook(void);
 #endif
 #endif
 
-#if defined(ALTRUIST_CHANNEL_TESTING)
+#if defined(ALTRUIST_DIY_ZMOD4510)
+#define ALTRUIST_BUILD_CHANNEL "diy"
+#define SOFTWARE_VERSION_STR SOFTWARE_VERSION_BASE "-diy"
+#elif defined(ALTRUIST_CHANNEL_TESTING)
 #define ALTRUIST_BUILD_CHANNEL "testing"
 #define SOFTWARE_VERSION_STR SOFTWARE_VERSION_BASE "-testing+" ALTRUIST_BUILD_COMMIT
 #else
@@ -605,7 +608,8 @@ static const char MEASUREMENT_NAME_INFLUX[] PROGMEM = "feinstaub";
 
 // Automatic OTA is allowed only for Stable firmware. Testing firmware can be
 // flashed explicitly, but must not replace itself with Stable unexpectedly.
-#if defined(ALTRUIST_CHANNEL_TESTING)
+// A DIY build would also lose its ZMOD4510 readings that way.
+#if defined(ALTRUIST_CHANNEL_TESTING) || defined(ALTRUIST_DIY_ZMOD4510)
 #define ALTRUIST_AUTOMATIC_OTA_ALLOWED 0
 #define AUTO_UPDATE 0
 #else
