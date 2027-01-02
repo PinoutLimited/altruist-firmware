@@ -21,6 +21,8 @@ jobs:
         run: bash tests/bme680/run.sh
       - name: Host tests for the Urban noise meter (A-weighting, signal check)
         run: bash tests/noise_meter/run.sh
+      - name: Host tests for finding the owner's Renesas files (DIY build)
+        run: python3 tests/diy_zmod4510/test_files.py
       - name: Host tests for proto HTTPS ingest host matching (#201)
         run: bash tests/proto_tls/run.sh
 

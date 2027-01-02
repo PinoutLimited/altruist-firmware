@@ -7,6 +7,7 @@ All notable changes to the Altruist Firmware project will be documented in this 
 ### Licensing
 
 - **ZMOD4510 support removed** — The Renesas ZMOD4510 libraries and SDK sources are licensed by Renesas for in-company use and must not be combined with GPL code without Renesas' written consent. They are removed from the firmware and the repository. Urban and Insight boards have no ZMOD4510; DIY devices with an external ZMOD4510 lose O₃/NO₂ readings with this build.
+- **DIY build with a ZMOD4510** — `esp32c6_urban_en_diy` / `esp32c6_urban_ru_diy` build Urban C6 firmware with ZMOD4510 from the owner's own copy of the Renesas files. The version ends in `-diy`, automatic OTA is off. See README.
 
 ## [R_2026-12](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-12) — 2026-12-30
 

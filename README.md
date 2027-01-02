@@ -103,6 +103,9 @@ Debug environments use the same names with the `_debug` suffix. ESP32-C3 Debug
 builds keep the C3-lite feature set to stay within the old hardware limits. The
 legacy `inside` environment name builds Insight firmware.
 
+`esp32c6_urban_en_diy` and `esp32c6_urban_ru_diy` are described in
+[DIY build with a ZMOD4510](#diy-build-with-a-zmod4510-o₃-no₂). CI does not build them.
+
 ### Common Scenarios
 
 - On `esp32-dev`, build `esp32c6_urban_en` to test the same Testing release
@@ -165,6 +168,26 @@ Insight builds use the `ALTRUIST_INSIGHT` compile-time flag. The previous
 should use `ALTRUIST_INSIGHT`.
 
 OTA updates are pinned to Stable artifacts for now: every firmware build requests the normal language artifact without the `_testing` suffix. Testing firmware is installed explicitly through webflasher or local flashing, and automatic OTA is disabled in Testing builds so devices do not immediately return to Stable. Manual `/ota` remains available as an explicit Stable rollback path. Changing the build profile, runtime log level, or legacy `use_beta` configuration cannot switch OTA away from Stable.
+
+### DIY build with a ZMOD4510 (O₃, NO₂)
+
+For an Urban with an ESP32-C6 and your own Renesas ZMOD4510 on its I²C bus. The
+Renesas library is not in this repository and not in any published firmware, so
+you build this one yourself.
+
+1. Make a **private** copy of this repository ([Import repository](https://github.com/new/import),
+   visibility Private). Do not fork it: a fork of a public repository is always
+   public, and the Renesas files would be published with it.
+2. Download the ZMOD4510 NO2/O3 package from [renesas.com](https://www.renesas.com/)
+   (their account and licence) and unpack it into `vendor/renesas-zmod4510/`.
+   Any folder layout inside is fine. To check the files: `python3 scripts/renesas_zmod4510.py`.
+3. Connect the device by USB and run
+   `pio run -e esp32c6_urban_en_diy --target upload` (`_ru_diy` for Russian).
+
+Settings and the device key stay in place, because the partition table is the
+same as in Stable. The version on the device page ends in `-diy`. Automatic OTA
+is off in this build: an update would bring Stable back, without ZMOD4510. To
+update, pull the new code and repeat step 3; `/ota` returns the device to Stable.
 
 ## Configuration
 
