@@ -608,7 +608,6 @@ static int selectChannelForAp() {
 void wifiConfig(SensorWebServer &webserver) {
 	debug_outln_info(F("Starting WiFiManager"));
 	debug_outln_info(F("AP ID: "), String(cfg::fs_ssid));
-	debug_outln_info(F("Password: "), String(cfg::fs_pwd));
 
 	// Track portal state in the wifi module too (used by LED policy).
 	wificonfig_loop = true;
@@ -642,8 +641,6 @@ void wifiConfig(SensorWebServer &webserver) {
 	wifiInfo = wifiPortalScanCache(nullptr);
 	webserver.setWifiInfo(wifiInfo, count_wifiInfo);
 	// WiFi.softAP(cfg::fs_ssid);
-	// In case we create a unique password at first start
-	debug_outln_info(F("AP Password is: "), cfg::fs_pwd);
 
 	DNSServer dnsServer;
 	// Ensure we don't poison the client DNS cache

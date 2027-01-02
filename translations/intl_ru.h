@@ -184,6 +184,7 @@ const char INTL_INSIGHT_STANDALONE[] PROGMEM = "Insight standalone (без св�
 #define INTL_GUEST_WWW_PWD_HINT "Нужен, чтобы скачать ключ владельца, бэкап с секретами, восстановить бэкап или установить ключ. Обычные страницы хаба остаются открытыми."
 #define INTL_GUEST_SETUP_PASSWORD_ERROR "Оба пароля не короче 8 символов. Пароль хотспота не может быть заводским."
 #define INTL_FS_PWD_HINT "Пароль хотспота настройки устройства, не домашнего Wi‑Fi."
+#define INTL_LABEL_PASSWORD_HINT "Сейчас это пароль с наклейки на устройстве."
 #define INTL_WWW_PASSWORD_HINT "Нужен для ключа и бэкапа, даже если вход на страницы выключен. Имя пользователя по умолчанию — admin."
 #define INTL_WWW_PASSWORD_SET_HINT "Пароль задан (точки). Оставьте пустым, чтобы не менять. Нужен для бэкапа, даже если вход на страницы выключен. Пользователь — admin, если вы его не меняли."
 #define INTL_DEVICE_BACKUP_BAD_PASSWORD "Неверный пароль веб-интерфейса."

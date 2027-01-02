@@ -1,5 +1,6 @@
 #include "config_helpers.h"
 #include "device_backup.h"
+#include "factory_password.h"
 #include "utils.h"
 #include "../apis/rws_group.h"
 #include "../intl.h"
@@ -700,6 +701,7 @@ void readConfig(bool oldconfig) {
 
 void init_config() {
 
+	factoryPasswordLoad();
 	debug_outln_info(F("mounting FS..."));
 
 #pragma GCC diagnostic push
@@ -716,9 +718,11 @@ void init_config() {
 	if (!spiffs_begin_ok) {
 		debug_outln_error(F("failed to mount FS"));
 		logSubsystemError(F("config"), F("fs_mount_failed"));
+		cfgApplyFactoryPassword();
 		return;
 	}
 	readConfig();
+	cfgApplyFactoryPassword();
 }
 
 bool cfgHasValidMapCoords(double* lat_out, double* lon_out) {

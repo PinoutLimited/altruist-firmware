@@ -161,6 +161,8 @@ namespace cfg {
 		strcpy(cfg::current_reg, CURRENT_REG);
 		strcpy_P(www_username, WWW_USERNAME);
 		strcpy_P(www_password, WWW_PASSWORD);
+		// The button reset on Insight reads the old config into memory before it deletes the file.
+		strcpy(fs_pwd, FS_PWD);
 		strcpy_P(wlanssid, WLANSSID);
 		strcpy_P(wlanpwd, WLANPWD);
 		strcpy_P(host_custom, HOST_CUSTOM);

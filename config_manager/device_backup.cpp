@@ -1,6 +1,7 @@
 #include "device_backup.h"
 #include "config_helpers.h"
 #include "airrohr-cfg.h"
+#include "factory_password.h"
 #include "../defines.h"
 #include <strings.h>
 
@@ -33,6 +34,16 @@ bool serializeConfigToJson(JsonObject json) {
 			break;
 		}
 	}
+	// Save only passwords the owner chose: a backup must not carry this label to another device.
+	const char* label = factoryPassword();
+	if (label[0] != '\0') {
+		if (strcmp(cfg::fs_pwd, label) == 0) {
+			json["fs_pwd"] = FS_PWD;
+		}
+		if (strcmp(cfg::www_password, label) == 0) {
+			json["www_password"] = "";
+		}
+	}
 	return true;
 }
 
@@ -62,6 +73,7 @@ bool applyConfigFromJson(JsonObjectConst json) {
 			break;
 		}
 	}
+	cfgApplyFactoryPassword();
 	return true;
 }
 

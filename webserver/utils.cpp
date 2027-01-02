@@ -4,6 +4,7 @@
 #include "../intl.h"
 #include "../defines.h"
 #include "../config_manager/config_helpers.h"
+#include "../config_manager/factory_password.h"
 #include <ArduinoJson.h>
 #include <WiFi.h>
 #include <string.h>
@@ -1211,6 +1212,12 @@ void append_guest_success_restart_ui(String& page_content) {
 	page_content += FPSTR(INTL_GUEST_RESTART_PAUSE_HINT);
 	page_content += F("';function tick(){if(!el)return;if(s>0){el.textContent=base+' ('+s+'s)';s--;}else{clearInterval(iv);}}"
 		"tick();var iv=setInterval(tick,1000);})();</script>");
+}
+
+void append_label_password_hint(String& page_content, const char* password) {
+	if (password[0] != '\0' && strcmp(password, factoryPassword()) == 0) {
+		page_content += F("<p class='form-hint'>" INTL_LABEL_PASSWORD_HINT "</p>");
+	}
 }
 
 void append_device_backup_need_password_notice(String& page_content) {

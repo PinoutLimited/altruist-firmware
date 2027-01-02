@@ -639,6 +639,7 @@ void webserver_config_send_body_get(WebServer &server, String& page_content, boo
 		page_content += FPSTR(INTL_WWW_PASSWORD_HINT);
 	}
 	page_content += F("</p>");
+	append_label_password_hint(page_content, cfg::www_password);
 
 	page_content += F("</div></section>");
 
@@ -862,6 +863,7 @@ void webserver_config_send_body_get(WebServer &server, String& page_content, boo
 	page_content += F("<p class='form-hint'>");
 	page_content += FPSTR(INTL_FS_PWD_HINT);
 	page_content += F("</p>");
+	append_label_password_hint(page_content, cfg::fs_pwd);
 	page_content += F("</div></section>");
 
 	maybe_flush();

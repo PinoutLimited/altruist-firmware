@@ -257,6 +257,9 @@
 #ifndef INTL_GUEST_SETUP_PASSWORD_ERROR
 #define INTL_GUEST_SETUP_PASSWORD_ERROR "Both passwords must be at least 8 characters. The hotspot password cannot be the factory default."
 #endif
+#ifndef INTL_LABEL_PASSWORD_HINT
+#define INTL_LABEL_PASSWORD_HINT "Now it is the password printed on the label of the device."
+#endif
 #ifndef INTL_FS_PWD_HINT
 #define INTL_FS_PWD_HINT "Password for the device configuration hotspot, not home Wi-Fi."
 #endif

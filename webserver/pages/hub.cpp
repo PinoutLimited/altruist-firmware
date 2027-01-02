@@ -132,7 +132,9 @@ void append_hub_backup_section(String& page_content) {
 			"autocomplete='current-password' spellcheck='false' required>");
 		page_content += FPSTR(WEB_PASSWORD_TOGGLE_BTN);
 		page_content += F("</div>"
-			"<p class='form-hint'>" INTL_DEVICE_BACKUP_AUTH_HINT "</p></div>");
+			"<p class='form-hint'>" INTL_DEVICE_BACKUP_AUTH_HINT "</p>");
+		append_label_password_hint(page_content, cfg::www_password);
+		page_content += F("</div>");
 	}
 	page_content += F("<div class='ui-notice ui-notice--err' id='device-backup-status' hidden></div>");
 	page_content += F("<button type='button' class='encrypt-key-btn encrypt-key-btn--ghost' id='device-backup-download'");
