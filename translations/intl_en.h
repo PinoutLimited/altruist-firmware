@@ -324,6 +324,7 @@ const char INTL_SCREEN_SAVE_CONFIG_FAILED[] PROGMEM = "Could not write configura
 #define INTL_DESK_FOOTER_VOC "VOC"
 #define INTL_DESK_VOC_UNIT "ppb"
 #define INTL_DESK_VOC_NOTE "Relative, not lab TVOC"
+#define INTL_DESK_VOC_BETA "BETA"
 #define INTL_DESK_VOC_WARMUP "Warm up"
 #define INTL_DESK_FOOTER_NOISE "NOISE"
 #define INTL_DESK_FOOTER_PRESSURE "PRESSURE"
@@ -598,7 +599,7 @@ const char INTL_VOC_INDEX_HINT[] PROGMEM = "1 is clean air, 100 is much more org
 #define INTL_VOC_PPB INTL_VOC_PPB
 const char INTL_VOC_PPB[] PROGMEM = "VOC";
 #define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
-const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb vs 48h indoor peak (wide-open window ignored). Relative, not lab TVOC.";
+const char INTL_VOC_PPB_HINT[] PROGMEM = "Beta. Relative to this room's usual air, not lab TVOC. The baseline settles over the first week; we keep improving it in updates.";
 const char INTL_RADIATION[] PROGMEM = "Radiation";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";

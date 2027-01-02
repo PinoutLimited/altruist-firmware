@@ -683,6 +683,9 @@
 #ifndef INTL_DESK_VOC_NOTE
 #define INTL_DESK_VOC_NOTE "Relative, not lab TVOC"
 #endif
+#ifndef INTL_DESK_VOC_BETA
+#define INTL_DESK_VOC_BETA "BETA"
+#endif
 #ifndef INTL_DESK_VOC_WARMUP
 #define INTL_DESK_VOC_WARMUP "Warm up"
 #endif
@@ -1347,7 +1350,7 @@
 #define INTL_VOC_PPB "VOC"
 #endif
 #ifndef INTL_VOC_PPB_HINT
-#define INTL_VOC_PPB_HINT "0–10000 ppb vs 48h indoor peak (wide-open window ignored). Relative, not lab TVOC."
+#define INTL_VOC_PPB_HINT "Beta. Relative to this room's usual air, not lab TVOC. The baseline settles over the first week; we keep improving it in updates."
 #endif
 #ifndef INTL_DISP_VOC_LEVEL
 #define INTL_DISP_VOC_LEVEL "level"
